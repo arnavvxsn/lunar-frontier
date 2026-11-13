@@ -346,13 +346,50 @@ export const MISSION_EVENTS_DATABASE: MissionEvent[] = [
     ]
   },
   {
-    id: 'event_day_12',
-    triggerDay: 12,
+    id: 'event_day_9',
+    triggerDay: 9,
+    title: 'Deep Space Network (DSN) Comm Relay Shadow',
+    subtitle: 'Goldstone antenna handoff experiencing 1.3s speed-of-light delay',
+    description: 'Earth-Moon orbital geometry places the primary Goldstone DSN antenna behind the limb for 8 hours. Radio signals must relay through Madrid and Lunar Gateway with a speed-of-light handshake.',
+    provenance: 'NASA DERIVED',
+    sourceCitation: 'NASA Deep Space Network (DSN) 810-005 Operations Handshake Standard',
+    options: [
+      {
+        id: 'autonomous_mode',
+        label: 'Switch Outpost to Autonomous Local AI Mode',
+        description: 'Let outpost avionics make localized ECLSS adjustments without waiting for Houston clearance. Conserves transmitter wattage.',
+        costs: {
+          energyKwh: 10
+        },
+        effects: {
+          healthDelta: 0,
+          sciencePoints: 60
+        },
+        explanation: 'Local automation manages life-support loops smoothly while saving 20 kWh of antenna amplifier power.'
+      },
+      {
+        id: 'boost_relay',
+        label: 'Boost High-Gain S-Band Transmitter (+15 kW power)',
+        description: 'Overdrive the directional parabolic antenna array to maintain continuous voice and telemetry link with Canberra DSN.',
+        costs: {
+          energyKwh: 90
+        },
+        effects: {
+          healthDelta: 0,
+          sciencePoints: 120
+        },
+        explanation: 'Guarantees uninterrupted scientific data downlink to Earth, but expends valuable battery reserves.'
+      }
+    ]
+  },
+  {
+    id: 'event_day_14',
+    triggerDay: 14,
     title: 'ISRU Vapor Condenser Pressure Anomaly',
-    subtitle: 'Cryogenic cold-trap frost buildup',
+    subtitle: 'Cryogenic cold-trap frost buildup in intake valves',
     description: 'The vacuum sublimation plant reports sublimation vapor freezing on intake valve conduits instead of flowing to condensers. Water extraction efficiency dropped by 35%.',
     provenance: 'NASA DERIVED',
-    sourceCitation: 'NASA STMD Lunar ISRU Sublimation Thermal Tests',
+    sourceCitation: 'NASA STMD Lunar ISRU Sublimation Thermal Tests & LCROSS Data',
     options: [
       {
         id: 'thermal_purge',
@@ -380,6 +417,43 @@ export const MISSION_EVENTS_DATABASE: MissionEvent[] = [
           sciencePoints: 110
         },
         explanation: 'Saves electrical power, but expends EVA suit oxygen and increases astronaut fatigue.'
+      }
+    ]
+  },
+  {
+    id: 'event_day_18',
+    triggerDay: 18,
+    title: 'NASA OSDR Botanical Optimization Opportunity',
+    subtitle: 'Microgravity photoperiod recommendations from OSD-37 Veggie experiment',
+    description: 'Telemetry from NASA Open Science Data Repository (OSDR) indicates extending LED lighting to 18 hours per sol accelerates dwarf wheat crop maturity and boosts crew psychological morale.',
+    provenance: 'NASA MEASURED',
+    sourceCitation: 'NASA Open Science Data Repository (OSDR Study OSD-37: Spaceflight Veggie Crops)',
+    options: [
+      {
+        id: 'boost_greenhouse',
+        label: 'Extend Photoperiod to 18 Hours (+45 kWh draw)',
+        description: 'Ramp LED PAR arrays to provide astronauts with fresh harvest salads before the 5-day darkness ingress.',
+        costs: {
+          energyKwh: 75
+        },
+        effects: {
+          healthDelta: 4,
+          sciencePoints: 140
+        },
+        explanation: 'Fresh produce supplies essential vitamins and elevates crew morale to 98% before the cold eclipse.'
+      },
+      {
+        id: 'conserve_photoperiod',
+        label: 'Stick to Standard 12-Hour Photoperiod',
+        description: 'Maintain strict energy discipline to ensure batteries are fully topped off before crater rim shadow ingress.',
+        costs: {
+          energyKwh: 0
+        },
+        effects: {
+          healthDelta: 0,
+          sciencePoints: 50
+        },
+        explanation: 'Conserves 75 kWh of electricity to maximize storage buffers.'
       }
     ]
   },
@@ -417,6 +491,43 @@ export const MISSION_EVENTS_DATABASE: MissionEvent[] = [
           sciencePoints: 90
         },
         explanation: 'Boosts crew psychological morale, but draws dangerously on battery reserves before sunlight returns.'
+      }
+    ]
+  },
+  {
+    id: 'event_day_27',
+    triggerDay: 27,
+    title: 'Solar Dawn Recovery & Electrostatic Dust Cling',
+    subtitle: 'Sunlight re-emerges over Shackleton rim with levitating regolith dust',
+    description: 'The 120-hour eclipse ends as solar elevation climbs back to +1.8°. However, electrostatic charges created by the terminator passage have coated the vertical solar wings with a fine layer of abrasive moon dust, cutting efficiency by 22%.',
+    provenance: 'NASA MEASURED',
+    sourceCitation: 'Apollo 17 Lunar Ejecta and Meteorites (LEAM) & Artemis Dust Mitigation Test',
+    options: [
+      {
+        id: 'electrostatic_sweep',
+        label: 'Deploy Electrostatic Dust Wiper Sweep',
+        description: 'Pulse High-Voltage Electric Dust Shields (EDS) to repel charged dust particles off the photovoltaic glass.',
+        costs: {
+          energyKwh: 40
+        },
+        effects: {
+          healthDelta: 0,
+          sciencePoints: 160
+        },
+        explanation: 'Restores 100% solar generation capacity immediately, bringing power surplus back to +16.7 kW.'
+      },
+      {
+        id: 'passive_settling',
+        label: 'Accept 22% Reduced Output & Conserve Power',
+        description: 'Avoid expending battery power on the sweep and allow space weathering to gradually clean the panels.',
+        costs: {
+          energyKwh: 0
+        },
+        effects: {
+          healthDelta: -2,
+          sciencePoints: 60
+        },
+        explanation: 'Conserves 40 kWh of battery power, but daytime charging rate is significantly dampened.'
       }
     ]
   }
