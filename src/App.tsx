@@ -206,6 +206,7 @@ export const App: React.FC = () => {
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         mission={mission}
+        onSelectStructure={handleSelectStructure}
       />
 
       {/* Mission Event Decision Dilemma Modal */}
