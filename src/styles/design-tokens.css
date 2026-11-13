@@ -1,0 +1,167 @@
+/* ==========================================================================
+   LUNAR FRONTIER — Light Theme & Frosted Glass Design System
+   Google Material You + Apple visionOS Frosted Glass + NASA Credibility
+   ========================================================================== */
+
+:root {
+  /* Surfaces & Backgrounds */
+  --bg-app: #F7F9FC;                /* Cloud White: Primary application background */
+  --bg-surface: #FFFFFF;            /* Pure White: Opaque base for elevated surfaces */
+  --bg-surface-subtle: #EAF0F7;      /* Soft Mist: Grouping cards, recessed slots */
+  --bg-surface-accent: #DCE8F5;      /* Ice Blue: Highlighted container background */
+
+  /* Glassmorphism Tinting (visionOS Frosted Glass) */
+  --glass-bg-primary: rgba(255, 255, 255, 0.78);   /* Default frosted glass */
+  --glass-bg-modal: rgba(255, 255, 255, 0.88);     /* Modal & contextual inspector */
+  --glass-bg-subtle: rgba(234, 240, 247, 0.65);    /* Secondary cards & pills */
+  --glass-border: rgba(255, 255, 255, 0.85);       /* Subtle crisp white refraction border */
+  --glass-border-subtle: rgba(169, 199, 232, 0.35);/* Cold rim light */
+
+  /* Typography & High-Contrast Ink */
+  --text-primary: #183653;           /* Deep Navy: 12.8:1 contrast on #F7F9FC */
+  --text-secondary: #425B74;         /* Slate Navy: High-contrast subheadings */
+  --text-muted: #6B8299;             /* Muted Blue-Grey: Metadata, citations */
+  --text-inverse: #FFFFFF;           /* White text on solid accent buttons */
+
+  /* NASA & Scientific Accents */
+  --mission-blue: #2E6DA4;           /* Primary NASA-inspired action blue */
+  --mission-blue-hover: #22527D;
+  --mission-blue-subtle: rgba(46, 109, 164, 0.12);
+  --sky-blue: #A9C7E8;               /* Passive telemetry indicators */
+  
+  /* System State Indicators */
+  --state-nominal: #2E7D5B;          /* Earth/Bio/Nominal Teal */
+  --state-nominal-bg: rgba(46, 125, 91, 0.12);
+  --state-warning: #C7821B;          /* Solar Amber */
+  --state-warning-bg: rgba(199, 130, 27, 0.14);
+  --state-critical: #BD3D3D;         /* Radiation Coral */
+  --state-critical-bg: rgba(189, 61, 61, 0.14);
+
+  /* Provenance Badges */
+  --badge-measured-bg: #E3F2FD;
+  --badge-measured-text: #0D47A1;
+  --badge-measured-border: #BBDEFB;
+
+  --badge-derived-bg: #E8F5E9;
+  --badge-derived-text: #1B5E20;
+  --badge-derived-border: #C8E6C9;
+
+  --badge-simulated-bg: #F3E5F5;
+  --badge-simulated-text: #6A1B9A;
+  --badge-simulated-border: #E1BEE7;
+
+  /* Shadows & Depth */
+  --shadow-glass-sm: 0 4px 16px -2px rgba(24, 54, 83, 0.05), 0 1px 3px rgba(24, 54, 83, 0.03);
+  --shadow-glass-md: 0 12px 32px -4px rgba(24, 54, 83, 0.08), 0 2px 8px rgba(24, 54, 83, 0.04);
+  --shadow-glass-lg: 0 24px 48px -8px rgba(24, 54, 83, 0.12), 0 4px 12px rgba(24, 54, 83, 0.05);
+
+  /* Geometry */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-pill: 9999px;
+
+  /* Typography Stacks */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Base Body Setup */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Glass Surface Classes */
+.glass-panel {
+  background: var(--glass-bg-primary);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-glass-md);
+  border-radius: var(--radius-lg);
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-inspector {
+  background: var(--glass-bg-modal);
+  backdrop-filter: blur(24px) saturate(190%);
+  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: var(--shadow-glass-lg);
+  border-radius: var(--radius-lg);
+}
+
+.glass-subcard {
+  background: rgba(234, 240, 247, 0.6);
+  border: 1px solid rgba(169, 199, 232, 0.35);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  transition: background 0.2s ease;
+}
+
+.glass-subcard:hover {
+  background: rgba(234, 240, 247, 0.85);
+}
+
+/* Button & Interactive Tokens */
+.glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: var(--shadow-glass-sm);
+}
+
+.glass-button:hover {
+  background: #FFFFFF;
+  box-shadow: var(--shadow-glass-md);
+  transform: translateY(-1px);
+}
+
+.glass-button.primary {
+  background: var(--mission-blue);
+  color: var(--text-inverse);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.glass-button.primary:hover {
+  background: var(--mission-blue-hover);
+  box-shadow: 0 4px 14px rgba(46, 109, 164, 0.35);
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(169, 199, 232, 0.5);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(46, 109, 164, 0.5);
+}
