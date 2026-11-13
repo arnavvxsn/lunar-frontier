@@ -1,18 +1,29 @@
 import React, { useState } from 'react';
-import { INITIAL_MISSION_STATE } from './data/initialMissionState';
-import type { MissionState, OutpostStructureId } from './types/scientific';
-import { TopStatusBar } from './components/workspace/TopStatusBar';
-import { ObjectivesPanel } from './components/workspace/ObjectivesPanel';
-import { InspectorPanel } from './components/workspace/InspectorPanel';
-import { TimelineBar } from './components/workspace/TimelineBar';
+import confetti from 'canvas-confetti';
+import { INITIAL_MISSION_STATE_2, MISSION_EVENTS_DATABASE } from './data/initialMissionState';
+import type { 
+  MissionState, 
+  OutpostStructureId, 
+  ActiveDrawerSection, 
+  MissionDecisionOption 
+} from './types/scientific';
+
 import { OutpostCanvas } from './components/viewport3d/OutpostCanvas';
+import { MinimalTopNav } from './components/workspace2/MinimalTopNav';
+import { FloatingTimeline } from './components/workspace2/FloatingTimeline';
+import { FloatingInspector } from './components/workspace2/FloatingInspector';
+import { NavigationDrawer } from './components/workspace2/NavigationDrawer';
+import { EventDilemmaModal } from './components/workspace2/EventDilemmaModal';
+import { MissionCompleteModal } from './components/workspace2/MissionCompleteModal';
 import { ResearchModal } from './components/research/ResearchModal';
 
 export const App: React.FC = () => {
-  const [mission, setMission] = useState<MissionState>(INITIAL_MISSION_STATE);
+  const [mission, setMission] = useState<MissionState>(INITIAL_MISSION_STATE_2);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<ActiveDrawerSection>('OVERVIEW');
   const [isLibraryOpen, setIsLibraryOpen] = useState(false);
 
-  // Handle structure selection
+  // 1. Structure Selection (Camera zooms in Three.js and opens floating glass inspector)
   const handleSelectStructure = (id: OutpostStructureId) => {
     setMission((prev) => ({
       ...prev,
@@ -20,7 +31,14 @@ export const App: React.FC = () => {
     }));
   };
 
-  // Handle throttle adjustments
+  const handleCloseInspector = () => {
+    setMission((prev) => ({
+      ...prev,
+      selectedStructureId: null
+    }));
+  };
+
+  // 2. Throttle adjustments
   const handleUpdateThrottling = (structureId: string, value: number) => {
     setMission((prev) => {
       const updatedStructures = { ...prev.structures };
@@ -35,60 +53,107 @@ export const App: React.FC = () => {
     });
   };
 
-  // Advance 24 hours (simulated day loop)
+  // 3. Simulated Day Advancement (Game loop with events, battery discharge, and completion checks)
   const handleAdvanceDay = () => {
     setMission((prev) => {
-      if (prev.currentDay >= prev.maxDays) return prev;
-      const nextDay = prev.currentDay + 1;
-
-      // Realistic illumination phase transitions for polar Shackleton rim
-      let illumination = 100;
-      let phase: MissionState['missionPhase'] = 'BASE_OPERATIONS';
-      let alertMessage = 'Nominal polar daylight operations continue. Solar power positive.';
-
-      if (nextDay >= 19 && nextDay <= 21) {
-        illumination = 40;
-        phase = 'BASE_OPERATIONS';
-        alertMessage = 'Partial crater rim shadow reduces solar array yield to 40%. Non-essential systems throttled.';
-      } else if (nextDay >= 22 && nextDay <= 26) {
-        illumination = 0;
-        phase = 'POLAR_SHADOW';
-        alertMessage = 'Topographic shadow ingress (120-hour eclipse). Outpost running on 1,800 kWh Regenerative Fuel Cells!';
-      } else if (nextDay >= 27) {
-        illumination = 100;
-        phase = 'EXPEDITION_WRAP';
-        alertMessage = 'Sunlight returns to Shackleton Rim! Recharging RFC tanks.';
+      if (prev.currentDay >= prev.maxDays || prev.missionStatus !== 'IN_PROGRESS') {
+        return prev;
       }
 
-      const newAlert = {
-        id: `alert_day_${nextDay}`,
+      const nextDay = prev.currentDay + 1;
+
+      // Check if an event triggers on nextDay
+      const triggeredEvent = MISSION_EVENTS_DATABASE.find(e => e.triggerDay === nextDay) || null;
+
+      // Realistic resource calculation based on solar phase
+      let energyDelta = 40; // Default surplus recharge during daylight (+40 kWh/day)
+      let waterDelta = 20; // ISRU harvest (+20 L/day)
+
+      if (nextDay >= 22 && nextDay <= 26) {
+        // 5-day topographic night: solar array is 0, discharging fuel cell
+        energyDelta = -280; // Survival draw: heaters + ECLSS
+        waterDelta = -8; // ISRU offline, minor loss
+      }
+
+      const newEnergy = Math.max(0, Math.min(prev.maxEnergyKwh, prev.energyStorageKwh + energyDelta));
+      const newWater = Math.max(0, prev.waterReserveLiters + waterDelta);
+
+      // Check failure conditions
+      let status: MissionState['missionStatus'] = prev.missionStatus;
+      let failReason: string | undefined = undefined;
+
+      if (newEnergy <= 0) {
+        status = 'MISSION_FAILED';
+        failReason = 'Power Grid Failure: Fuel cell reserves depleted during the 120-hour eclipse.';
+      } else if (nextDay === 30) {
+        status = 'COMPLETED_SUCCESS';
+        confetti({ particleCount: 120, spread: 70, origin: { y: 0.6 } });
+      }
+
+      const newLogEntry = {
+        id: `log_day_${nextDay}`,
         day: nextDay,
-        severity: (illumination === 0 ? 'warning' : 'info') as 'info' | 'warning',
-        title: `Day ${nextDay} Ingress`,
-        message: alertMessage,
+        title: nextDay >= 22 && nextDay <= 26 
+          ? `Day ${nextDay}: Topographic Night Eclipse Active` 
+          : `Day ${nextDay}: Nominal Operations Continued`,
+        description: nextDay >= 22 && nextDay <= 26
+          ? 'Sun occluded by crater rim. Outpost running smoothly on 1,800 kWh Regenerative Fuel Cells.'
+          : 'High solar elevation; VSAT arrays generating +16.7 kW net surplus to charge storage tanks.',
+        type: 'ALERT' as const,
         provenance: 'NASA DERIVED' as const
       };
 
       return {
         ...prev,
         currentDay: nextDay,
-        missionPhase: phase,
-        solarIllumination: {
-          ...prev.solarIllumination,
-          value: illumination
-        },
-        cumulativeDose: {
-          ...prev.cumulativeDose,
-          value: Number((prev.cumulativeDose.value + 0.12).toFixed(2))
-        },
-        alerts: [...prev.alerts, newAlert]
+        energyStorageKwh: newEnergy,
+        waterReserveLiters: newWater,
+        sciencePoints: prev.sciencePoints + 15,
+        missionStatus: status,
+        failureReason: failReason,
+        pendingEvent: triggeredEvent,
+        log: [...prev.log, newLogEntry]
       };
     });
   };
 
-  // Reset simulation
-  const handleReset = () => {
-    setMission(INITIAL_MISSION_STATE);
+  // 4. Resolve Decision Dilemma
+  const handleSelectOption = (option: MissionDecisionOption) => {
+    setMission((prev) => {
+      const energyCost = option.costs.energyKwh || 0;
+      const healthDelta = option.effects.healthDelta || 0;
+      const scienceBonus = option.effects.sciencePoints || 0;
+      const waterDelta = option.effects.waterDelta || 0;
+
+      const updatedCrew = prev.crew.map(c => ({
+        ...c,
+        health: Math.max(0, Math.min(100, c.health + healthDelta))
+      }));
+
+      const newLog = {
+        id: `decision_resolved_${Date.now()}`,
+        day: prev.currentDay,
+        title: `Strategic Decision: ${option.label}`,
+        description: option.explanation,
+        type: 'DECISION' as const,
+        provenance: 'SIMULATED GAMEPLAY' as const
+      };
+
+      return {
+        ...prev,
+        energyStorageKwh: Math.max(0, prev.energyStorageKwh - energyCost),
+        waterReserveLiters: prev.waterReserveLiters + waterDelta,
+        sciencePoints: prev.sciencePoints + scienceBonus,
+        crew: updatedCrew,
+        pendingEvent: null, // Clear the modal
+        log: [...prev.log, newLog]
+      };
+    });
+  };
+
+  // 5. Restart Mission
+  const handleRestart = () => {
+    setMission(INITIAL_MISSION_STATE_2);
   };
 
   const selectedStructure = mission.selectedStructureId 
@@ -96,47 +161,71 @@ export const App: React.FC = () => {
     : null;
 
   return (
-    <div className="relative w-screen h-screen overflow-hidden flex flex-col p-3 gap-3 bg-[#F7F9FC]">
-      {/* 1. Top Mission Status Bar */}
-      <TopStatusBar 
-        mission={mission} 
-        onReset={handleReset} 
-        onToggleLibrary={() => setIsLibraryOpen(true)} 
+    <div className="relative w-screen h-screen overflow-hidden bg-[#F5F7FA]">
+      {/* 
+        CRITICAL ARCHITECTURE REQUIREMENT:
+        The Three.js Canvas is the DOM root of the scene and is NEVER conditionally unmounted.
+        All navigation, inspectors, and modals float gracefully on top using VisionOS glass layers.
+      */}
+      <div className="absolute inset-0 z-0">
+        <OutpostCanvas
+          selectedStructureId={mission.selectedStructureId}
+          onSelectStructure={handleSelectStructure}
+        />
+      </div>
+
+      {/* Floating Minimalist Top Navigation */}
+      <MinimalTopNav
+        mission={mission}
+        onOpenDrawer={() => setIsDrawerOpen(true)}
+        onOpenLibrary={() => setIsLibraryOpen(true)}
+        onReset={handleRestart}
       />
 
-      {/* 2. Unified Central Workspace (Left: Ops | Center: 3D Outpost | Right: Inspector) */}
-      <main className="flex-1 flex gap-3 overflow-hidden min-h-0">
-        {/* Left: Mission Objectives & Vitals */}
-        <ObjectivesPanel 
-          mission={mission} 
-          onSelectStructure={handleSelectStructure} 
-        />
-
-        {/* Center: Interactive 3D Lunar Outpost Viewport */}
-        <section className="flex-1 h-full min-w-0">
-          <OutpostCanvas 
-            selectedStructureId={mission.selectedStructureId} 
-            onSelectStructure={handleSelectStructure} 
-          />
-        </section>
-
-        {/* Right: Selected Structure Inspector HUD */}
-        <InspectorPanel 
-          structure={selectedStructure} 
-          onUpdateThrottling={handleUpdateThrottling} 
-        />
-      </main>
-
-      {/* 3. Bottom Timeline & 24-Hour Advance Bar */}
-      <TimelineBar 
-        mission={mission} 
-        onAdvanceDay={handleAdvanceDay} 
+      {/* Floating Contextual Inspector (When 3D structure is clicked) */}
+      <FloatingInspector
+        structure={selectedStructure}
+        onClose={handleCloseInspector}
+        onUpdateThrottling={handleUpdateThrottling}
       />
 
-      {/* NASA Research Provenance Modal */}
-      <ResearchModal 
-        isOpen={isLibraryOpen} 
-        onClose={() => setIsLibraryOpen(false)} 
+      {/* Bottom Floating Timeline & 24-Hour Advance Controls */}
+      <FloatingTimeline
+        mission={mission}
+        onAdvanceDay={handleAdvanceDay}
+        onOpenLog={() => {
+          setActiveSection('LOG');
+          setIsDrawerOpen(true);
+        }}
+      />
+
+      {/* Animated Navigation Drawer (Doesn't unmount the 3D canvas!) */}
+      <NavigationDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        activeSection={activeSection}
+        onSelectSection={setActiveSection}
+        mission={mission}
+      />
+
+      {/* Mission Event Decision Dilemma Modal */}
+      <EventDilemmaModal
+        event={mission.pendingEvent}
+        onSelectOption={handleSelectOption}
+      />
+
+      {/* Mission Complete / Failed Scorecard Screen */}
+      {mission.missionStatus !== 'IN_PROGRESS' && (
+        <MissionCompleteModal
+          mission={mission}
+          onRestart={handleRestart}
+        />
+      )}
+
+      {/* NASA Scientific Research & Provenance Modal */}
+      <ResearchModal
+        isOpen={isLibraryOpen}
+        onClose={() => setIsLibraryOpen(false)}
       />
     </div>
   );
