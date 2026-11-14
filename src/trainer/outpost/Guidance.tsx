@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
+import { Html } from '@react-three/drei'
 import { Object3D } from 'three'
-import type { InstancedMesh } from 'three'
+import type { Group, InstancedMesh } from 'three'
 import { doors, blocksWalking, craterDepthAt, terrainHeight } from './helmet'
 import { stations } from './views'
 import type { Station } from './views'
@@ -48,8 +49,9 @@ function routeBetween(start: Point, goal: Point, driving: boolean) {
 }
 
 export function Guidance({ station, rover, impacts }: { station: Station; rover: MutableRefObject<RoverRuntime>; impacts: readonly Impact[] }) {
-  const field = ['drill','ice','samples'].includes(station)
+  const field = station === 'drill' || station === 'ice' || station === 'samples'
   const mesh = useRef<InstancedMesh>(null)
+  const beacon = useRef<Group>(null)
   const transform = useMemo(()=>new Object3D(),[])
   const elapsed = useRef(1)
   const last = useRef('')
@@ -66,6 +68,11 @@ export function Guidance({ station, rover, impacts }: { station: Station; rover:
     const goal: Point = field && !fieldReady ? [rig.rig.x+1.39,rig.rig.z-1.4]
       : rig.driving && approach[station] ? approach[station]!
       : station in doors ? [...doors[station as keyof typeof doors]] : [x,z+(station==='oxygen'?1.58:field?1.7:0)]
+    if (beacon.current) {
+      const [targetX,targetZ] = field && !fieldReady ? [rig.rig.x,rig.rig.z] : [x,z]
+      beacon.current.position.set(targetX, terrainHeight(targetX,targetZ) + (fieldReady && station === 'drill' ? 3.35 : 2.74), targetZ)
+      beacon.current.visible = Math.hypot(camera.position.x - targetX, camera.position.z - targetZ) > 3
+    }
     const start: Point = [camera.position.x,camera.position.z]
     const key=[...start,...goal].map(n=>Math.round(n*2)).join('/')
     if(key===last.current)return
@@ -74,7 +81,7 @@ export function Guidance({ station, rover, impacts }: { station: Station; rover:
     let index=0
     for(let i=0;i<path.length-1;i++){
       const a=path[i], b=path[i+1], d=Math.hypot(b[0]-a[0],b[1]-a[1])
-      for(let k=i===0?1.4:.37;k<d&&index<72;k+=.94){
+      for(let k=i===0?.85:.37;k<d&&index<72;k+=.94){
         const x=a[0]+(b[0]-a[0])*k/d,z=a[1]+(b[1]-a[1])*k/d
         transform.position.set(x,terrainHeight(x,z)-craterDepthAt(x,z,impacts)+.085,z)
         transform.rotation.set(0, Math.atan2(b[0]-a[0], b[1]-a[1]),0)
@@ -85,8 +92,11 @@ export function Guidance({ station, rover, impacts }: { station: Station; rover:
     markers.count=index
     markers.instanceMatrix.needsUpdate=true
   })
-  return <instancedMesh ref={mesh} args={[undefined,undefined,72]} count={0} frustumCulled={false}>
-    <cylinderGeometry args={[.085,.106,.065,5]} />
+  return <>
+    <group ref={beacon} visible={false}><Html center zIndexRange={[4, 3]} style={{ pointerEvents: 'none' }}><i className="field-waypoint" aria-hidden="true"/></Html></group>
+    <instancedMesh ref={mesh} args={[undefined,undefined,72]} count={0} frustumCulled={false}>
+    <cylinderGeometry args={[.105,.135,.067,5]} />
     <meshBasicMaterial color="#ffd78c" toneMapped={false} />
-  </instancedMesh>
+    </instancedMesh>
+  </>
 }

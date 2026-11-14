@@ -154,7 +154,7 @@ export default function Apollo({ onBack, onContinue }: { onBack: () => void; onC
       }}>{paused ? <CirclePlay size={18} /> : <CirclePause size={18} />}{paused ? 'Resume' : 'Pause'}</button><button onClick={abort}>Abort</button></div>
       {paused && <div className="apollo-paused" role="status">Descent paused</div>}
     </> : <section className={`apollo-caption${stage === 'loss' ? ' apollo-loss' : ''}`}>
-      <p className="apollo-kicker">{stage === 'approach' ? 'Prologue · 01 / Approach' : stage === 'alarm' ? 'Prologue · 02 / Guidance' : 'Prologue · 03 / Debrief'}</p>
+      <p className="apollo-kicker">{stage === 'approach' ? 'Apollo 11 · Approach' : stage === 'alarm' ? 'Apollo 11 · Guidance' : 'Apollo 11 · Debrief'}</p>
       <h1 tabIndex={-1} ref={heading}>{stage === 'approach' ? 'The Eagle' : stage === 'alarm' ? 'Program alarm 1202' : stage === 'touchdown' ? 'Eagle has landed.' : snapshot.result === 'aborted' ? 'Descent aborted.' : 'Eagle lost.'}</h1>
       {stage === 'approach' && <p>Michael Collins stays in lunar orbit. Inside Eagle, you take the seat of Commander Neil Armstrong as Buzz Aldrin calls out the descent.</p>}
       {stage === 'alarm' && <p>Houston cleared the computer alarm. The guidance computer is still doing its essential work. The problem now is the terrain ahead. Take over and fly Eagle past the boulders.</p>}
@@ -163,12 +163,12 @@ export default function Apollo({ onBack, onContinue }: { onBack: () => void; onC
       <div className="apollo-caption-actions">
         {stage === 'approach' && <button className="apollo-primary" onClick={() => setStage('alarm')}>Begin powered descent <Rocket size={18} /></button>}
         {stage === 'alarm' && <button className="apollo-primary" onClick={startManual}>Take manual control <Gauge size={18} /></button>}
-        {stage === 'touchdown' && <button className="apollo-primary" disabled={departing} onClick={()=>setDeparting(true)}>Continue to Shackleton <ArrowRight size={18} /></button>}
+        {stage === 'touchdown' && <button className="apollo-primary" disabled={departing} onClick={()=>setDeparting(true)}>Back to Past Events <ArrowRight size={18} /></button>}
         {stage === 'loss' && <button className="apollo-primary" onClick={startManual}>Retry final descent <TriangleAlert size={18} /></button>}
         {(stage === 'touchdown' || stage === 'loss') && <a href={stage === 'touchdown' ? apolloSource : apolloReport} target="_blank" rel="noreferrer">Read NASA’s account ↗</a>}
       </div>
       {stage === 'alarm' && <small>Training reconstruction · compressed time and simplified flight controls</small>}
     </section>}
-    {departing && <div className="apollo-handoff" role="status"><strong>Shackleton Outpost</strong><span>Lunar south pole</span></div>}
+    {departing && <div className="apollo-handoff" role="status"><strong>Apollo 11 complete</strong><span>Returning to Past Events</span></div>}
   </main>
 }

@@ -13,16 +13,16 @@ import './outpost.css'
 import { SuitHud } from './SuitHud'
 import { activitySounds } from './sound'
 import type { useMissionAudio } from './sound'
-import { eventTime, weatherArchive } from '../weather/archive'
 import { crewHints } from './crewHints'
-import { currentShift, scenarios } from '../mission'
+import { currentShift } from '../mission'
 import Avionics from './Avionics'
 import StationAccess from './StationAccess'
 import { RoverHud } from '../rover/RoverUI'
 import { exitSpeed } from '../rover/drive'
 import type { RoverState } from '../rover/drive'
 import type { RoverRuntime } from '../rover/RoverWorld'
-import { blocksWalking, initialFix } from './helmet'
+import { nearCabinExit } from './roomLayout'
+import { blocksWalking, initialFix, isRoom } from './helmet'
 import { DispatchOverlay, StormClock } from './Dispatch'
 import type { Dispatch } from './Dispatch'
 import type { Playback } from '../impact/ImpactScene'
@@ -37,6 +37,8 @@ const icons = {
   lander: Rocket, habitat: House, crew: Users, oxygen: Wind, solar: BatteryCharging, greenhouse: Sprout,
   shelter: Shield, rover: Truck, lab: FlaskConical, radio: Radio, drill: Wrench, ice: Wind, samples: FlaskConical,
 }
+
+export type SurfaceDrop = NonNullable<Pilot['dismount']>
 
 type Props = {
   mission: Mission
@@ -53,13 +55,14 @@ type Props = {
   rover: MutableRefObject<RoverRuntime>; riding: number | null; setRiding: (seat: number | null) => void
   crewPassengers: number[]; driverOccupied: boolean
   roverStatus: RoverState; onRoverUpdate: (state: RoverState) => void
-  watchOpen: boolean; guided: boolean; objectiveText?: string; onRoomChange: (room: Room | null) => void
+  watchOpen: boolean; guided: boolean; objectiveText?: string; roverWaypoint: boolean; drop: SurfaceDrop | null
   paused: boolean
   audioOn: boolean
   playSound: ReturnType<typeof useMissionAudio>
   onAudio: () => void
   onLanderReady: () => void
   arrival: boolean
+  arrivalTitle: string
   film: Dispatch | null
   deadline: number | null
   onFilmEnd: () => void
@@ -75,7 +78,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onUnavailable: () =
   render() { return this.state.failed ? null : this.props.children }
 }
 
-export default function OutpostViewer({ mission, light, outcome, flight, onBriefing, viewerRef, replay, onReplay, task, taskDone, onStation, rover, riding, setRiding, crewPassengers, driverOccupied, roverStatus, onRoverUpdate, watchOpen, guided, objectiveText, onRoomChange, paused, audioOn, playSound, onAudio, onLanderReady, arrival, onArrivalEnd, film, deadline, onFilmEnd, incoming, onSceneState }: Props) {
+export default function OutpostViewer({ mission, light, outcome, flight, onBriefing, viewerRef, replay, onReplay, task, taskDone, onStation, rover, riding, setRiding, crewPassengers, driverOccupied, roverStatus, onRoverUpdate, watchOpen, guided, objectiveText, roverWaypoint, drop, paused, audioOn, playSound, onAudio, onLanderReady, arrival, arrivalTitle, onArrivalEnd, film, deadline, onFilmEnd, incoming, onSceneState }: Props) {
   const [unavailable, setUnavailable] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [look, setLook] = useState<{ context: string; station: Station | null; revision: number } | null>(null)
@@ -86,6 +89,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
   const [locked,setLocked] = useState(false)
   const [avionics, setAvionics] = useState(false)
   const [stationAccess, setStationAccess] = useState<Station | null>(null)
+  const [airlockTransition, setAirlockTransition] = useState<{ room: Room; exiting: boolean; covered: boolean } | null>(null)
   const [fix, setFix] = useState<SuitFix>(initialFix)
   const [nightOverride, setNight] = useState<boolean | null>(null)
   const [lampOverride, setLamp] = useState<boolean | null>(null)
@@ -95,7 +99,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
   const drag = useRef<{ id: number; x: number; y: number } | null>(null)
   const night = nightOverride ?? light === 'Ridge shadow'
   const lamp = lampOverride ?? night
-  const blocked = paused || !!stationAccess || avionics || arrival || !!film
+  const blocked = paused || !!stationAccess || avionics || arrival || !!film || !!airlockTransition
   const leaveRover = useCallback(() => {
     const car = rover.current.rig
     if (Math.abs(car.speed) > exitSpeed || car.airborne) return
@@ -105,8 +109,21 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
   }, [rover,setRiding])
   const reportFix = useCallback((next: SuitFix) => setFix(next), [])
 
-  const weatherId = scenarios[mission.scenario].event
-  const event = weatherId ? weatherArchive[weatherId] : null
+  const [lastDrop, setLastDrop] = useState(drop)
+  if (lastDrop !== drop) {
+    setLastDrop(drop)
+    if (drop) setFix({ x: drop.x, z: drop.z, heading: Math.round((720 - drop.yaw * 180 / Math.PI) % 360), altitude: 0, nearest: null })
+    setRoom(null)
+    setAirlockTransition(null)
+    setHelmet(true)
+    setStationAccess(null)
+  }
+  useEffect(() => {
+    if (!drop) return
+    pilot.current.dismount = drop
+    pilot.current.doorway = null
+  }, [drop])
+
   const cue = useMemo(() => outcome ? outcomeCue(outcome) : flight ? radioCue(flight) : null, [outcome, flight])
   const context = `${mission.scenario}/${mission.log.length}/${cue?.station ?? 'briefing'}`
   const focused = look?.context === context ? look.station : cue?.station ?? null
@@ -184,16 +201,17 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
     if (film) {
       setStationAccess(null)
       setAvionics(false)
+      setAirlockTransition(null)
     }
   }
 
   const toggleHelmet = useCallback(() => {
-    if (unavailable || riding !== null) return
+    if (unavailable || airlockTransition || riding !== null) return
     setHelmet(value => !value)
     setLook(null)
     setAvionics(false)
     setStationAccess(null)
-  }, [unavailable,riding])
+  }, [unavailable,airlockTransition,riding])
 
   useEffect(() => {
     if (helmet && window.matchMedia('(pointer: coarse)').matches) {
@@ -220,22 +238,44 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
     try { void stageRef.current?.requestPointerLock()?.catch(() => {}) } catch { /* Mouse dragging remains available. */ }
   }
 
-  const exit = useCallback(() => {
-    if (!room) return
+  useEffect(() => {
+    if (!airlockTransition) return
+    const { room: destination, exiting, covered } = airlockTransition
+    const timer = window.setTimeout(() => {
+      if (covered) {
+        setAirlockTransition(null)
+        return
+      }
+      pilot.current.doorway = exiting ? { exit: destination } : destination
+      setRoom(exiting ? null : destination)
+      setAirlockTransition({ room: destination, exiting, covered: true })
+    }, covered ? 220 : 155)
+    return () => window.clearTimeout(timer)
+  }, [airlockTransition])
+
+  const changeCabin = useCallback((next: Room, exiting: boolean) => {
+    if (airlockTransition) return
     playSound('door')
-    pilot.current.doorway = { exit: room }
-    setRoom(null)
-    onRoomChange(null)
     setStationAccess(null)
-  }, [room, playSound, onRoomChange])
+    if (reduceMotion) {
+      pilot.current.doorway = exiting ? { exit: next } : next
+      setRoom(exiting ? null : next)
+      return
+    }
+    setAirlockTransition({ room: next, exiting, covered: false })
+  }, [airlockTransition, playSound, reduceMotion])
+
+  const exit = useCallback(() => {
+    if (room) changeCabin(room, true)
+  }, [changeCabin, room])
 
   const interact = useCallback((station: Station) => {
     if (room === 'lander' && station === 'lander') {
       setAvionics(true)
       playSound('scan')
-    } else if (station === 'crew' || !room && (station === 'lander' || station === 'habitat' || station === 'greenhouse')) setStationAccess(station)
+    } else if (station === 'crew' || !room && isRoom(station) && !(station === 'shelter' && deadline !== null)) setStationAccess(station)
     else onStation(station,true)
-  }, [room, playSound,onStation])
+  }, [room, deadline, playSound, onStation])
 
   useEffect(() => {
     const input = pilot.current
@@ -251,7 +291,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         document.querySelector<HTMLElement>('.outpost-viewer')?.focus({ preventScroll: true })
       }
       if (!helmet) return
-      if (event.code === 'KeyE' && !event.repeat && room && fix.z > 0) { exit(); return }
+      if (event.code === 'KeyE' && !event.repeat && room && nearCabinExit(room, fix.z)) { exit(); return }
       if (event.code === 'KeyE' && !event.repeat) { if (riding !== null) leaveRover(); else if (fix.nearest) interact(fix.nearest) }
       if (!keys.includes(event.code) || event.code === 'Space' && target instanceof HTMLButtonElement) return
       event.preventDefault()
@@ -279,15 +319,6 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
       input.run = false
     }
   }, [blocked, helmet])
-
-  function enter(next: Room) {
-    playSound('door')
-    pilot.current.doorway = next
-    setRoom(next)
-    onRoomChange(next)
-    setStationAccess(null)
-  }
-
 
   const chooseStation = useCallback((station: Station | null) => {
     setLook(previous => ({ station, context, revision: (previous?.revision ?? 0) + 1 }))
@@ -340,6 +371,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
           </Suspense>
         </SceneBoundary>
       </div>}
+      {airlockTransition && <div className="airlock-transition" data-covered={airlockTransition.covered} aria-hidden="true"/>}
       {film && <DispatchOverlay dispatch={film} onEnd={onFilmEnd} />}
       {deadline !== null && !film && !arrival && !avionics && <StormClock key={deadline} deadline={deadline} onBriefing={onBriefing} />}
       {!arrival && !avionics && !film && <div className="outpost-light">{helmet && night ? <Moon size={16} /> : <LightIcon size={16} aria-hidden="true" />}
@@ -351,23 +383,26 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
           <ArrowRight size={16} className="outpost-task-arrow" aria-hidden="true" />
         </button>
       </div>}
-      {useScene && !arrival && !avionics && !film && <div className="outpost-view-toggle">
-        <button type="button" aria-pressed={helmet} onClick={event => {
-          const frame = event.currentTarget.closest<HTMLElement>('.outpost-viewer')
-          toggleHelmet()
-          frame?.focus({ preventScroll: true })
-        }}><Eye size={16} aria-hidden="true" /> {helmet ? 'Base overview' : 'First person'} <kbd>V</kbd></button>
+      {!arrival && !avionics && !film && <div className="outpost-view-actions">
+        <div className="outpost-tablet-button"><button type="button" onClick={onBriefing}><Watch size={18} aria-hidden="true" />
+          {outcome ? 'Shift recap' : 'Watch'} <kbd>T</kbd></button></div>
+        {useScene && <div className="outpost-view-toggle">
+          <button type="button" aria-pressed={helmet} onClick={event => {
+            const frame = event.currentTarget.closest<HTMLElement>('.outpost-viewer')
+            toggleHelmet()
+            frame?.focus({ preventScroll: true })
+          }}><Eye size={16} aria-hidden="true" /> {helmet ? 'Base overview' : 'First person'} <kbd>V</kbd></button>
+        </div>}
       </div>}
-      {!arrival && !avionics && !film && <div className="outpost-tablet-button"><button type="button" onClick={onBriefing}><Watch size={18} aria-hidden="true" />
-        {outcome ? 'Shift recap' : 'Watch'} <kbd>T</kbd></button></div>}
-      {helmet && !arrival && !avionics && !film && <SuitHud fix={riding===null?fix:{...fix,nearest:null}} mission={mission} room={room} objectiveText={objectiveText} objective={deadline !== null ? 'shelter' : !taskDone ? task?.station ?? null : null} cue={cue}
+      {helmet && !arrival && !avionics && !film && <SuitHud fix={riding===null?fix:{...fix,nearest:null}} mission={mission} room={room} objectiveText={objectiveText} objective={deadline !== null ? 'shelter' : roverWaypoint ? 'rover' : !taskDone ? task?.station ?? null : null}
+        guided={guided} objectivePosition={roverWaypoint ? [roverStatus.x, 0, roverStatus.z] : undefined} cue={cue}
         onMove={move => { pilot.current.move = move }} onDrag={(x, y) => { pilot.current.look[0] += x; pilot.current.look[1] += y }}
         onHop={() => { pilot.current.jump = true }} onRun={run => { pilot.current.run = run }}
         night={night} lamp={lamp} breathing={audioOn} elapsed={elapsed} suitActive={!blocked}
         onInteract={() => riding === null && fix.nearest && interact(fix.nearest)} onLamp={() => { playSound('switch'); setLamp(!lamp) }}
         onNight={() => { setNight(!night); setLamp(null) }}
         onExitRoom={exit}
-        onRetry={() => { if (riding !== null) { leaveRover(); return }; playSound('scan'); setRoom(null); onRoomChange(null); pilot.current.reset = true }}
+        onRetry={() => { if (riding !== null) { leaveRover(); return }; playSound('scan'); setRoom(null); pilot.current.reset = true }}
         onAudio={onAudio} />}
       {riding !== null && !film && <RoverHud state={roverStatus} driving={riding===0} driverOccupied={driverOccupied} passengers={crewPassengers} ownSeat={riding} onExit={leaveRover} onTablet={()=>onStation('rover',true)} />}
       {useScene && helmet && !blocked && <div className="pointer-lock"><button type="button" onClick={locked ? () => document.exitPointerLock() : capturePointer}>{locked ? 'Unlock mouse (Esc)' : 'Lock mouse'}</button></div>}
@@ -377,7 +412,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         <button type="button" aria-label="Reset camera" onClick={() => chooseStation(focused)}><RotateCcw size={15} aria-hidden="true" /></button>
       </div>}
       {arrival && <div className="arrival-overlay arrival-in">
-        <p><strong>{scenarios[mission.scenario].title}</strong>{event && <span>{mission.record ? eventTime(mission.record.time) : event.date} · </span>}Approach to Shackleton Outpost</p>
+        <p><strong>{arrivalTitle}</strong>Approach to Shackleton Outpost</p>
         <button type="button" onClick={onArrivalEnd}>Skip arrival <kbd>Esc</kbd></button>
       </div>}
       {!helmet && !arrival && <figcaption>
@@ -413,12 +448,12 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         </div>
       </div>
     </div>}
-    {helmet && !arrival && !avionics && !film && <div className="game-view-help"><p>{riding===0?'WASD drive · E exits at low speed':riding!==null?'Passenger · T tablet · E exits at low speed':'WASD move · E interact · Space hop · Shift run'}</p>
+    {helmet && !arrival && !avionics && !film && <div className="game-view-help"><p>{riding===0?'WASD drive · E exits at low speed':riding!==null?'Passenger · T watch · E exits at low speed':'WASD move · E interact · Space hop · Shift run'}</p>
       {cue && <button className="text-button" onClick={() => { if (!room) pilot.current.face = stations[cue.station].position; onReplay() }}>Replay action <RotateCcw size={14} /></button>}
     </div>}
     {stationAccess && <StationAccess key={stationAccess} station={stationAccess} room={room}
       hint={stationAccess === 'crew' ? crewHints[currentShift(mission).id] : undefined}
-      onSound={() => playSound('scan')} onClose={() => setStationAccess(null)} onEnter={enter} onExit={exit}
+      onSound={() => playSound('scan')} onClose={() => setStationAccess(null)} onEnter={next => changeCabin(next, false)} onExit={exit}
       onBriefing={() => { setStationAccess(null); onStation(stationAccess, true) }} />}
     {unavailable && <div className="outpost-tools outpost-description game-unavailable"><p role="status">3D is unavailable on this device. You can keep playing with the illustrated outpost.</p></div>}
   </section>

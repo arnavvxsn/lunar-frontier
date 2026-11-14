@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import type { CSSProperties, PointerEvent } from 'react'
 import { Activity, ArrowUpRight, BatteryCharging, Flashlight, Headphones, Moon, ScanLine, Sun, Thermometer, VolumeX, Wind } from 'lucide-react'
 import { stations } from './views'
-import type { Cue, Station } from './views'
+import type { Cue, Position, Station } from './views'
 import type { Mission } from '../mission'
+import { nearCabinExit } from './roomLayout'
 import type { Room, SuitFix } from './helmet'
 import './suit.css'
 
 type Props = {
-  fix: SuitFix; mission: Mission; room: Room | null; objective: Station | null; objectiveText?: string
+  fix: SuitFix; mission: Mission; room: Room | null; objective: Station | null; objectiveText?: string; objectivePosition?: Position; guided: boolean
   cue: Cue | null
   night: boolean; lamp: boolean; breathing: boolean; elapsed: number; suitActive: boolean
   onMove: (move: [number, number]) => void; onDrag: (x: number, y: number) => void; onHop: () => void; onRun: (run: boolean) => void
@@ -16,15 +17,17 @@ type Props = {
   onInteract: () => void; onRetry: () => void; onLamp: () => void; onNight: () => void; onAudio: () => void
 }
 
-export function SuitHud({ fix, mission, room, objective, objectiveText, cue, night, lamp, breathing, elapsed, suitActive, onMove, onDrag, onHop, onRun, onExitRoom, onInteract, onRetry, onLamp, onNight, onAudio }: Props) {
+export function SuitHud({ fix, mission, room, objective, objectiveText, objectivePosition, guided, cue, night, lamp, breathing, elapsed, suitActive, onMove, onDrag, onHop, onRun, onExitRoom, onInteract, onRetry, onLamp, onNight, onAudio }: Props) {
   const distance = room ? 0 : Math.round(Math.hypot(fix.x, fix.z))
   const oxygen = Math.max(5, Math.round(Math.min(100, mission.resources.oxygen + 35) - elapsed * .065))
   const power = Math.max(5, Math.round(Math.min(100, mission.resources.power + 39) - elapsed * (lamp ? .095 : .033)))
   const target = objective && stations[objective]
-  const distanceToObjective = target && Math.round(Math.hypot(target.position[0] - fix.x, target.position[2] - fix.z))
+  const position = objectivePosition ?? (target && target.position)
+  const distanceToObjective = position && Math.round(Math.hypot(position[0] - fix.x, position[2] - fix.z))
   const compass = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(fix.heading / 45) % 8]
-  const objectiveBearing = target && (Math.atan2(target.position[0] - fix.x, fix.z - target.position[2]) * 180 / Math.PI - fix.heading)
-  const nearest = fix.nearest && stations[fix.nearest]
+  const objectiveBearing = position && (Math.atan2(position[0] - fix.x, fix.z - position[2]) * 180 / Math.PI - fix.heading)
+  const byExit = room && nearCabinExit(room, fix.z)
+  const nearest = !byExit && fix.nearest && stations[fix.nearest]
   return <>
     <div className="suit-visor" aria-hidden="true">
       <div className="visor-sweep" />
@@ -41,19 +44,21 @@ export function SuitHud({ fix, mission, room, objective, objectiveText, cue, nig
         </div>
         <span>{room ? stations[room].title : `${compass} · ${String(fix.heading % 360).padStart(3, '0')}°`}</span>
         {room === 'lander' ? <strong>{mission.landerReady ? 'Backup power online' : 'Walk to the backup power console'}</strong>
-        : target && <strong><span className="suit-bearing" aria-hidden="true" style={{ transform: `rotate(${objectiveBearing}deg)` }}>↑</span> {objectiveText ?? target.title} · {distanceToObjective} m</strong>}
+        : target && <strong className={guided || objective === 'shelter' ? 'tracked-objective' : undefined}><span className="suit-bearing" aria-hidden="true" style={{ transform: `rotate(${objectiveBearing}deg)` }}>↑</span> {objectiveText ?? target.title} · {distanceToObjective} m</strong>}
         {!target && objectiveText && <strong>{objectiveText}</strong>}
-        {room && fix.z > 0 && <button type="button" className="room-door-prompt" onClick={onExitRoom}>Exit airlock <kbd>E</kbd></button>}
+        {guided && target && !room && !nearest && <small className="surface-route-hint">Follow the amber trail</small>}
+        {byExit && <button type="button" className="room-door-prompt" onClick={onExitRoom}>Exit airlock <kbd>E</kbd></button>}
       </div>
       {!room && <div className="suit-radar" aria-hidden="true">
         <div className="suit-radar-map">
-          {Object.entries(stations).filter(([id]) => id !== 'crew').map(([id, station]) => (
-            <i key={id} className={id === objective ? 'target' : undefined} style={{
-              left: `${50 + station.position[0] * 3.6}%`, top: `${50 + station.position[2] * 3.6}%`,
+          {Object.entries(stations).filter(([id]) => id !== 'crew').map(([id, station]) => {
+            const [x, , z] = id === objective && position ? position : station.position
+            return <i key={id} className={id === objective ? 'target' : undefined} style={{
+              left: `${Math.max(5, Math.min(95, 50 + x * 1.4))}%`, top: `${Math.max(5, Math.min(95, 50 + z * 1.4))}%`,
             }} />
-          ))}
-          <b style={{ left: `${Math.max(4, Math.min(96, 50 + fix.x * 3.6))}%`,
-            top: `${Math.max(4, Math.min(96, 50 + fix.z * 3.6))}%`,
+          })}
+          <b style={{ left: `${Math.max(4, Math.min(96, 50 + fix.x * 1.4))}%`,
+            top: `${Math.max(4, Math.min(96, 50 + fix.z * 1.4))}%`,
             transform: `translate(-50%, -50%) rotate(${fix.heading}deg)`,
           }} />
         </div>

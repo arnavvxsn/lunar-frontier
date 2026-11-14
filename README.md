@@ -1,6 +1,6 @@
 # Lunar Frontier
 
-Lunar Frontier is a browser game for ages 7–12 built for the [2026 NASA Space Apps Junior Astronaut Mission Trainer challenge](https://www.spaceappschallenge.org/2026/challenges/junior-astronaut-mission-trainer/). Run Shackleton Outpost for six shifts, keep a four-person crew safe, and send at least three research samples to Earth.
+Lunar Frontier is a browser game for ages 7–12 built for the [2026 NASA Space Apps Junior Astronaut Mission Trainer challenge](https://www.spaceappschallenge.org/2026/challenges/junior-astronaut-mission-trainer/). Replay Apollo 11 and historical solar storms, or spend three days running a future Moon base and exploring nearby field sites.
 
 ## Run locally
 
@@ -13,13 +13,14 @@ npm run dev
 
 Open the local address printed by Vite. Use `npm run build` for a static build. The game requires no account or API key. It can play offline once the files are available.
 
-## Apollo 11 prologue
+## Apollo 11
 
-Start with **Apollo 11 · The Eagle**. Watch the powered approach and guidance alarm, then steer the final descent as Neil Armstrong. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
+Choose **Play → Past Events → Apollo 11 · Eagle**. Watch the powered approach and guidance alarm, then steer the final descent as Neil Armstrong. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
 
 ## Play modes
 
-From **Play**, pick **Base Survival** for the oxygen, greenhouse, and habitat checks, or **Field Expeditions** for a drill core, water ice, and the missing recorder. Amber markers and the watch assistant Buddy guide the current objective. The historical archive and Apollo 11 remain available below the two operations.
+- **Past Events** lets you fly the final descent of Apollo 11 or play a six-shift Shackleton simulation inspired by a recorded solar storm. Keep the crew safe and send at least three samples to Earth.
+- **Future Base** gives you three quick crew checks and one field mission per day. Recover a drill core, sort water ice, and find a missing flight recorder. You can ride with the crew or drive the rover yourself. Follow the amber trail and use the onsite terminal.
 
 Press **T** to raise the left-wrist display. Press **V** to switch between the astronaut’s view and an exterior overview of Shackleton. Inside a cabin, the always-available **Exit** button returns you to the surface. Near the door, **E** does the same.
 
@@ -27,25 +28,25 @@ Earth uses NASA Goddard’s Blue Marble image. The sky depicts one plausible ill
 
 ## Explore the outpost
 
-Choose a scenario on the title screen and select **Start mission** for a skippable fly-in to full-screen helmet view. Press **T** or tap **Watch** for your briefing, outpost status, mission plan and tools. The wrist hologram retracts when you confirm so you can see the outpost respond. Use **Base overview** or **V** to switch to the orbital camera. Each shift has one optional task. Select its marker in the scene or open the task from the briefing. A completed check saves three simulated power points in the current shift’s forecast and recap. The mission can also be played with the illustrated fallback on devices without WebGL.
+The wrist watch opens after the skippable base arrival and shows your **Next step**. Open **Crew** to see supplies. **More** contains the rover garage, science, and help. Historical storm shifts have optional station tasks. Each completed task saves three simulated power points in that shift. The illustrated fallback keeps both modes playable on devices without WebGL.
 
 **Field data** links archived NASA observations and hardware records, including the LRO illumination map, Diviner temperatures, ISS water recovery, Veggie LED wavelengths, Apollo 11 samples, and the JPL mean lunar distance. Practice controls and power savings use training values.
 
 ## Helmet view and impact defense
 
-Walk Shackleton Outpost at suit height, or press **Base overview** or **V** to switch cameras. Use **WASD** or the **arrow keys**, drag to look, press **Space** to hop, hold **Shift** to run, and press **E** at a nearby station. On touchscreens, use the joystick, look pad, Hop, and Run. The simulated suit ID opens the habitat, greenhouse and lunar lander. Board the lander, walk to its avionics console and press **E** to zoom into the display and bring backup power online. Nearby astronauts give a different hint for each shift. Use the headset control for optional suit, machinery and radio sounds. Ridge-shadow shifts can start with the helmet lamp on, and the Night drill previews the darkness at any point. Suit telemetry is a training display.
+Walk Shackleton Outpost at suit height, or press **Base overview** or **V** to switch cameras. Use **WASD** or the **arrow keys**, drag to look, press **Space** to hop, hold **Shift** to run, and press **E** at a nearby station. On touchscreens, use the joystick, look pad, Hop, and Run. The simulated suit ID opens the habitat, greenhouse, lunar lander, storm shelter, and rock lab. The cabins share their walls, hatches, windows, and fixtures with their exterior models. Board the lander, walk to its avionics console and press **E** to zoom into the display and bring backup power online. Nearby astronauts give a different hint for each shift. Use the headset control for optional suit, machinery and radio sounds. Ridge-shadow shifts can start with the helmet lamp on, and the Night drill previews the darkness at any point. Suit telemetry is a training display.
 
-Open **Impact lab → Sandbox** to set a rock’s mass or size, composition, speed, approach angle and target. Launch it, explore the estimates, or replay the strike. **Radar → Start impact defense mission** starts a fresh six-shift run with response choices, equipment damage and repair schedules. Research credits unlock radar, a shield wall and self-sealing materials. The ordinary missions remain available under **Missions**.
+Open **Impact lab → Sandbox** to set a rock’s mass or size, composition, speed, approach angle and target. Launch it, explore the estimates, or replay the strike. **Radar → Start impact defense mission** starts a fresh six-shift run with response choices, equipment damage and repair schedules. Research credits unlock radar, a shield wall and self-sealing materials. Return to **Past Events** to choose another historical mission.
 
 The game uses NASA’s lunar surface gravity of 1.62 m/s² and computes kinetic energy from (½mv²). The rest of the impact model uses simplified classroom rules. The sandbox compresses visual scale and time, and defenses use fictional warning lead times and resource costs. [NASA Moon fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/moonfact.html) · [NASA lunar impact monitoring](https://www.nasa.gov/meteoroid-environment-office/about-lunar-impact-monitoring/)
 
 ## Rover and station tasks
 
-Press **E** near a machine to open its watch task list. The **Station tasks** tab also lists work by location. For the three remote sites, drive the rover into tool range and then use the onsite terminal. Each completed field job adds one research sample. The shelter countdown stays active while you work.
+Press **E** near a machine to see its work. In Future Base, bring the rover into tool range and use the terminal at the day’s field site. In Past Events, the shelter countdown stays active while you work.
 
 Board from **Rover garage**, hold **W** or **Up** for two seconds for forward drive, or **S** or **Down** for four seconds for reverse. Release to coast. **E** gets you out at low speed. Tracks fade over 20 seconds. Crashes, hard landings, and nearby defense impacts damage the rover. Stop and open the garage to repair its wiring, fuse, coolant, or tire.
 
-To carry friends, open **Rover garage → Multiplayer seats** and exchange an invite and a reply for each seat. The host runs the driving simulation. Passengers have their own wrist watch displays and can repair a stopped rover. Direct connections need a network that permits peer-to-peer traffic. Solo play also lets you seat the four simulated crew members.
+To carry friends, open **Rover garage → Seats, crew link and repairs → Multiplayer seats** and exchange an invite and a reply for each seat. The host runs the driving simulation. Passengers have their own wrist watch displays and can repair a stopped rover. Direct connections need a network that permits peer-to-peer traffic. Solo play also lets you seat the four simulated crew members.
 
 ## Historical storm missions
 
@@ -55,9 +56,9 @@ Choose **Training** to play at your own pace with emergency recall. **Mission** 
 
 ## Demo for judging
 
-Choose **First light**, then pick **Explore the ridge**, **Fill the air tanks**, **Finish the crop**, **Shelter the whole crew**, **Finish the last samples**, and **Ask Earth to compress it**. Follow the board after each choice. Compare the bigger battery drain from growing food with the power recovered during repair, and watch the extra round trip during the final upload. This route sends four samples.
+For the shortest demo, choose **Future Base**, make the three crew checks, and select **Ride with the crew**. Follow the amber marks at the drill and secure the core.
 
-The **Early warning** scenario moves the storm one shift earlier and gives the outpost a tighter battery budget. Replay it to see how the order of events changes which trade-offs work.
+For a timed demo, choose **Past Events → Between Apollo Missions** with **Mission** difficulty. Pick **Bank the sunlight**, **Fill the air tanks**, **Shelter the whole crew**, **Run the rock lab**, **Finish the last samples**, and **Send the full report**. This route sends four samples.
 
 ## Science used in the game
 

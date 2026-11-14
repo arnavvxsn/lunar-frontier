@@ -1,8 +1,10 @@
 import type { Impact } from '../impact/physics'
 import { stations } from './views'
+import { cabins, doors } from './roomLayout'
+export { doors } from './roomLayout'
 import type { Position, Station } from './views'
 
-export type Room = 'habitat' | 'greenhouse' | 'lander'
+export type Room = 'habitat' | 'greenhouse' | 'lander' | 'shelter' | 'lab'
 export type SuitFix = { x: number; z: number; heading: number; altitude: number; nearest: Station | null }
 export type Pilot = {
   keys: Set<string>
@@ -18,7 +20,6 @@ export type Pilot = {
 export const HELMET_EYE_HEIGHT = 1.71
 export const spawn = { x: -7.8, z: 8.3, yaw: -.63 }
 export const spawnPitch = -.027
-export const doors = { habitat: [0, 2.55], greenhouse: [5.5, 2], lander: [-3.24, 10.8] } as const
 export const initialFix: SuitFix = { x: spawn.x, z: spawn.z, heading: 36, altitude: 0, nearest: null }
 
 const access = Object.keys(stations) as Station[]
@@ -28,7 +29,7 @@ export function nearestStation(x: number, z: number): Station | null {
   for (const id of access) {
     if (id === 'rover') continue
     const [sx, , sz] = stations[id].position
-    const [px, pz] = id === 'shelter' ? [sx, sz + 1.5] : isRoom(id) ? doors[id] : [sx, sz]
+    const [px, pz] = isRoom(id) ? doors[id] : [sx, sz]
     const delta = Math.hypot(px - x, pz - z)
     if (delta >= distance) continue
     distance = delta
@@ -38,7 +39,7 @@ export function nearestStation(x: number, z: number): Station | null {
 }
 
 export function isRoom(station: Station): station is Room {
-  return station === 'habitat' || station === 'greenhouse' || station === 'lander'
+  return Object.hasOwn(cabins, station)
 }
 
 export function blocksWalking(x: number, z: number) {
@@ -47,17 +48,22 @@ export function blocksWalking(x: number, z: number) {
       Math.abs(x + 11.6) < .83 && Math.abs(z - 3.4) < .55) return true
   return (['lander', 'habitat', 'greenhouse', 'oxygen', 'shelter', 'lab', 'radio', 'solar', 'drill', 'ice'] as const).some(id => {
     const [sx, , sz] = stations[id].position
-    const halfWidth = id === 'lander' ? 1.9 : id === 'solar' || id === 'habitat' ? 2.45 : id === 'greenhouse' ? 1.98 : 1.48
-    return Math.abs(x - sx) < halfWidth && Math.abs(z - sz) < (id === 'lander' ? 1.8 : 1.34)
+    if (isRoom(id)) {
+      const { halfWidth, halfDepth, yaw } = cabins[id]
+      const dx = x - sx, dz = z - sz
+      return Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) < halfWidth + .09 &&
+        Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) < halfDepth + .09
+    }
+    return Math.abs(x - sx) < (id === 'solar' ? 2.45 : 1.48) && Math.abs(z - sz) < 1.34
   })
 }
 
 export function interiorPassable(room: Room, x: number, z: number) {
-  const side = Math.abs(x)
-  if (room === 'lander') return side < (z < .65 ? 1.54 : z < 1.3 ? 1.63 : 1.56) && z > -1.76
-  if (room === 'greenhouse') return (side < 1.51 || z < -2.28 || z > 2.1) && (z > -2.65 || side > 1.36)
-  const edge = x < 0 ? 1.55 : 1.51
-  return (side < edge || z < -1.55 || z > 1.7) && (z > -2.69 || side > 1.37)
+  const { aisle, rackEnd, halfDepth } = cabins[room]
+  const backWall = room === 'lander' ? -.76 : -halfDepth + .47
+  if (z < backWall) return false
+  if (room === 'lander' || Math.abs(z) < rackEnd) return Math.abs(x) < aisle
+  return true
 }
 
 export const naturalCraters = [

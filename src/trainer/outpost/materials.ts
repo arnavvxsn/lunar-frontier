@@ -1,4 +1,4 @@
-import { CanvasTexture, ClampToEdgeWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
+import { CanvasTexture, ClampToEdgeWrapping, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 
 export function random(seed: number) {
   return () => {
@@ -16,6 +16,41 @@ function canvasTexture(size: number, paint: (ctx: CanvasRenderingContext2D) => v
   texture.colorSpace = color ? SRGBColorSpace : NoColorSpace
   texture.anisotropy = 12
   texture.wrapS = texture.wrapT = RepeatWrapping
+  return texture
+}
+
+const lighting = new Map<'day' | 'night', CanvasTexture>()
+
+export function lunarReflection(night: boolean) {
+  const key = night ? 'night' : 'day'
+  const saved = lighting.get(key)
+  if (saved) return saved
+  const canvas = document.createElement('canvas')
+  canvas.width = 512
+  canvas.height = 256
+  const ctx = canvas.getContext('2d')
+  if (ctx) {
+    const horizon = ctx.createLinearGradient(0,0,0,256)
+    horizon.addColorStop(0, '#060c18')
+    horizon.addColorStop(.42, '#0a1424')
+    horizon.addColorStop(.495, night ? '#333c47' : '#86939c')
+    horizon.addColorStop(.515, night ? '#31353e' : '#777773')
+    horizon.addColorStop(1, '#19212a')
+    ctx.fillStyle = horizon
+    ctx.fillRect(0,0,512,256)
+    if (!night) {
+      const glow = ctx.createRadialGradient(150,127,4,150,127,70)
+      glow.addColorStop(0,'#fff1d9')
+      glow.addColorStop(.17,'#dcd8c6a6')
+      glow.addColorStop(1,'#d6d9de00')
+      ctx.fillStyle = glow
+      ctx.fillRect(80,57,140,140)
+    }
+  }
+  const texture = new CanvasTexture(canvas)
+  texture.mapping = EquirectangularReflectionMapping
+  texture.colorSpace = SRGBColorSpace
+  lighting.set(key,texture)
   return texture
 }
 

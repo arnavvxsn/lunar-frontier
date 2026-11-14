@@ -7,9 +7,9 @@ import './tasks.css'
 
 type Status = 'playing' | 'complete'
 
-export default function StationTask({ task, alreadyComplete, onComplete, onClose, onSound, reward = `+${TASK_POWER_SAVINGS} power in this shift’s forecast` }: {
+export default function StationTask({ task, alreadyComplete, onComplete, onClose, onSound, fieldMission = false, reward = `+${TASK_POWER_SAVINGS} power in this shift’s forecast` }: {
   onSound?: (kind: 'scan' | 'accept') => void
-  reward?: string; task: Task; alreadyComplete: boolean; onComplete: () => void; onClose: () => void
+  fieldMission?: boolean; reward?: string; task: Task; alreadyComplete: boolean; onComplete: () => void; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -46,7 +46,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
     if (!ready) {
       const clue = task.kind === 'aim' ? (value < task.target ? 'Go a little higher.' : 'Go a little lower.')
         : task.kind === 'switches' ? 'Check the instruction and try changing a switch.'
-          : task.kind === 'sequence' ? 'Connect every part in the order shown above.'
+          : task.kind === 'sequence' ? fieldMission ? 'Run all four controls in the order shown.' : 'Connect every part in the order shown above.'
             : task.kind === 'sort' ? 'Sort every batch. Only ice and ice-bearing regolith go into the water collector.'
               : task.kind === 'signal' ? 'Check the order and height of every pulse.'
                 : task.kind === 'samples' ? 'Read the inspection notes and match the item to your objective.' : 'Reach the marked finish first.'
@@ -90,7 +90,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
     <div className="task-window">
       <div className="task-header">
         <div>
-          <p className="eyebrow">Shift task{status === 'complete' ? ' · complete' : ''}</p>
+          <p className="eyebrow">{fieldMission ? 'Field mission' : 'Shift task'}{status === 'complete' ? ' · complete' : ''}</p>
           <h2 id="station-task-name" ref={heading} tabIndex={-1}>{status === 'complete' ? 'Task complete!' : task.title}</h2>
         </div>
         <button className="icon-button" onClick={onClose} aria-label="Close task"><X size={21} aria-hidden="true" /></button>
@@ -137,7 +137,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
             <span><strong>{item.label}</strong><small>{item.readout}</small></span><span className="task-indicator">{switches.has(index) ? 'On' : 'Off'}</span>
           </button>)}
           {task.kind === 'sequence' && task.steps.map((name, index) => <button key={name} type="button" className="task-control" disabled={sequence.includes(index)} onClick={() => step(index)}>
-            <span><strong>{name}</strong></span><span className="task-indicator">{sequence.includes(index) ? `Step ${sequence.indexOf(index) + 1}` : 'Connect'}</span>
+            <span><strong>{name}</strong></span><span className="task-indicator">{sequence.includes(index) ? `Step ${sequence.indexOf(index) + 1}` : fieldMission ? 'Run' : 'Connect'}</span>
           </button>)}
           {task.kind === 'sort' && task.batches.map((batch,i)=><div className="task-sorting" key={batch.label}>
             <strong>{batch.label}</strong><div><button type="button" aria-label={`Collect ${batch.label}`} aria-pressed={sorted[i]===true} onClick={()=>{setSorted({...sorted,[i]:true});setFeedback('')}}>Collect</button>
@@ -178,7 +178,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
         {status === 'playing' && <span>{reward}</span>}
         {status === 'complete'
           ? <button className="primary-button" onClick={onClose}>Return to the mission <ArrowRight size={17} aria-hidden="true" /></button>
-          : <button className="primary-button" onClick={submit}>{task.kind==='samples'?'Collect item':'Check setup'} <Check size={17} aria-hidden="true" /></button>}
+          : <button className="primary-button" onClick={submit}>{task.kind === 'samples' ? 'Collect item' : fieldMission && task.kind === 'sort' ? 'Send to collector' : fieldMission ? 'Secure core' : 'Check setup'} <Check size={17} aria-hidden="true" /></button>}
       </div>
     </div>
   </dialog>

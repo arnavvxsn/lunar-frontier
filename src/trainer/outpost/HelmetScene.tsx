@@ -1,18 +1,18 @@
-import { useEffect, useMemo, useRef } from 'react'
 import type { MutableRefObject } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { RoverRuntime } from '../rover/RoverWorld'
-import { cabinScale, exitHeading } from './roomLayout'
+import { cabinApproach, cabinEntry, cabinPoint, cabins, consolePosition, doors } from './roomLayout'
 import { fieldSites } from '../rover/drive'
 import { useFrame, useThree } from '@react-three/fiber'
 import { AdditiveBlending, CanvasTexture, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, SpotLight, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import type { Sprite } from 'three'
 import type { Impact } from '../impact/physics'
 import { MOON_GRAVITY } from '../impact/physics'
-import { blocksWalking, craterDepthAt, doors, earthDirection, HELMET_EYE_HEIGHT, interiorPassable, nearestStation, spawn, spawnPitch, sunDirection, takeInput, terrainHeight } from './helmet'
+import { blocksWalking, craterDepthAt, earthDirection, HELMET_EYE_HEIGHT, interiorPassable, nearestStation, spawn, spawnPitch, sunDirection, takeInput, terrainHeight } from './helmet'
 import type { Pilot, Room, SuitFix } from './helmet'
-import { Block, MissionBadge, Plate, Tube } from './models'
-import { Display, Fittings } from './hardware'
-import { CabinShell, CockpitEquipment, LivingModule } from './Interiors'
+import { Block, Plate } from './models'
+import { Fittings } from './hardware'
+
 
 type Controls = {
   avionics: boolean; pilot: MutableRefObject<Pilot>; room: Room | null; lamp: boolean; paused: boolean; cameraHeld: boolean; watchOpen: boolean; reduceMotion: boolean
@@ -55,7 +55,8 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
   const target = useMemo(() => new Vector3(), [])
   const consoleFocus = useRef(0)
   const cameraTarget = useMemo(() => new Vector3(), [])
-  const consoleEye = useMemo(() => new Vector3(0, 1.67, -.66), [])
+  const consoleEye = useMemo(() => new Vector3(...cabinPoint('lander', 0, 1.44, .13)), [])
+  const consoleTarget = useMemo(() => new Vector3(...cabinPoint('lander', ...consolePosition)), [])
 
   const ground = (x: number, z: number) => terrainHeight(x, z) - craterDepthAt(x, z, impacts)
 
@@ -97,7 +98,7 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
     const dt = Math.min(frame, .04)
     const wristTarget = watchOpen ? 1 : 0
     wristLift.current = reduceMotion ? wristTarget : MathUtils.damp(wristLift.current, wristTarget, 13, dt)
-    const scale = room ? cabinScale[room] : null
+    const cabin = room && cabins[room]
     const { reset, doorway, face, jump, move, look, keys, run, dismount } = takeInput(input, paused)
     if (reset) {
       glance.current = null
@@ -125,10 +126,9 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
     if (doorway) {
       glance.current = null
       if (typeof doorway === 'object') {
-        const [x, z] = doors[doorway.exit]
-        Object.assign(state, { x: x - (doorway.exit === 'lander' ? .22 : 0), z: z + (doorway.exit === 'lander' ? 0 : .15), yaw: exitHeading[doorway.exit], pitch: 0 })
+        Object.assign(state, cabinApproach(doorway.exit, doorway.exit === 'lander' ? 1.37 : .76), { pitch: 0 })
       } else {
-        Object.assign(state, { x: 0, z: 2.18, yaw: 0, pitch: -.03 })
+        Object.assign(state, cabinEntry(doorway), { pitch: -.03 })
       }
       state.y = state.v = 0
       state.report = 1
@@ -162,8 +162,10 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       const dx = (Math.cos(state.yaw) * strafe - Math.sin(state.yaw) * forward) * dt * pace
       const dz = (-Math.sin(state.yaw) * strafe - Math.cos(state.yaw) * forward) * dt * pace
       const oldX = state.x, oldZ = state.z
-      const nextX = MathUtils.clamp(state.x + dx / (scale?.[0] ?? 1), room ? -2.55 : -34, room ? 2.55 : 34)
-      const nextZ = MathUtils.clamp(state.z + dz / (scale?.[2] ?? 1), room ? -2.7 : -34, room ? 2.55 : 34)
+      const lateral = cabin ? cabin.halfWidth - .22 : 34
+      const nextX = MathUtils.clamp(state.x + dx, -lateral, lateral)
+      const lengthwise = cabin ? cabin.halfDepth - .22 : 34
+      const nextZ = MathUtils.clamp(state.z + dz, -lengthwise, lengthwise)
       const canWalk = (x: number, z: number) => room ? interiorPassable(room, x, z) : !blocksWalking(x, z)
       if (canWalk(nextX, state.z)) state.x = nextX
       if (canWalk(state.x, nextZ)) state.z = nextZ
@@ -221,15 +223,14 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       scene.camera.fov = fov
       scene.camera.updateProjectionMatrix()
     }
-    camera.position.set(state.x * (scale?.[0] ?? 1), height + bob, state.z * (scale?.[2] ?? 1))
-    if (scale) {
-      target.set(consoleEye.x * scale[0], consoleEye.y * scale[1], consoleEye.z * scale[2] + .42)
-      camera.position.lerp(target, consoleFocus.current)
-    }
-    camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ')
-    if (consoleFocus.current > .004 && scale) {
-      cameraTarget.set(-Math.sin(state.yaw), Math.sin(state.pitch), -Math.cos(state.yaw))
-        .add(camera.position).lerp(target.set(0, 1.67 * scale[1], -2.5 * scale[2]), consoleFocus.current)
+    const pitch = state.pitch
+    const yaw = state.yaw + (cabin ? cabin.yaw : 0)
+    camera.position.set(...(room ? cabinPoint(room, state.x, height + bob, state.z) : [state.x, height + bob, state.z] as const))
+    camera.rotation.set(pitch, yaw, 0, 'YXZ')
+    if (consoleFocus.current > .004 && room === 'lander') {
+      camera.position.lerp(consoleEye, consoleFocus.current)
+      cameraTarget.set(-Math.sin(yaw), Math.sin(pitch), -Math.cos(yaw))
+        .add(camera.position).lerp(consoleTarget, consoleFocus.current)
       camera.lookAt(cameraTarget)
     }
     poseGloves(!avionics,state.y,state.stride)
@@ -245,8 +246,10 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       const nearby = nearestStation(state.x,state.z)
       const nearRover = Math.hypot(rover.current.rig.x-state.x,rover.current.rig.z-state.z)<2.75
       const field = nearby && Object.hasOwn(fieldSites,nearby)
-      const heading = Math.round(((360 - MathUtils.radToDeg(state.yaw)) % 360 + 360) % 360)
-      onFix({ x: state.x, z: state.z, heading, altitude: state.y, nearest: room === 'lander' && state.z > -.56 ? null : room ?? (nearRover && !field ? 'rover' : nearby) })
+      const hatch = nearby && nearby in doors ? doors[nearby as Room] : null
+      const atHatch = hatch && Math.hypot(state.x - hatch[0], state.z - hatch[1]) < .72
+      const heading = Math.round(((360 - MathUtils.radToDeg(yaw)) % 360 + 360) % 360)
+      onFix({ x: state.x, z: state.z, heading, altitude: state.y, nearest: room === 'lander' && state.z > -.18 ? null : room ?? (nearRover && !field && !atHatch ? 'rover' : nearby) })
     }
     if (!paused || Math.abs(wristLift.current - wristTarget) > .004 || Math.abs(consoleFocus.current - focus) > .004 || state.report < dt + .01) invalidate()
   })
@@ -285,60 +288,6 @@ export function Earth() {
   return <sprite ref={sprite} position={earthDirection} scale={[14,10.5,1]}>
     <spriteMaterial opacity={0} transparent fog={false} color={new Color('#e0edff')} toneMapped={false} blending={AdditiveBlending} depthWrite={false} />
   </sprite>
-}
-
-export function Interior({ room, landerReady, avionics, paused, reduced }: { room: Room; landerReady: boolean; avionics: boolean; paused: boolean; reduced: boolean }) {
-  const fan = useRef<Group>(null)
-  useFrame((_, delta) => { if (fan.current && !paused && !reduced) fan.current.rotation.z += delta * 4 })
-  return room === 'lander' ? <LanderCabin ready={landerReady} avionics={avionics} fan={fan} />
-    : <LivingModule room={room} paused={paused} reduced={reduced} />
-}
-
-function LanderCabin({ ready, avionics, fan }: { ready: boolean; avionics: boolean; fan: MutableRefObject<Group | null> }) {
-  const accent = ready ? '#92f4cd' : '#ffc889'
-  const consoleColor = ready ? '#183d42' : '#473d39'
-  return <group>
-    <ambientLight intensity={ready ? .81 : .68} />
-    <pointLight position={[0, 2.62, 1.67]} intensity={21} color="#e2efd7" />
-    <pointLight position={[.33, 2.48, -1.86]} intensity={ready ? 15 : 11} color={accent} />
-    <CabinShell room="lander" accent="#bdd7d3" />
-    <CockpitEquipment ready={ready} />
-    <MissionBadge at={[0,2.49,-2.773]} size={.34} />
-    {[-1.3, 0, 1.3].map((x, index) => <group key={x} position={[x, 2.2, -2.899]}>
-      <Tube at={[0, 0, 0]} radius={index === 1 ? .52 : .43} length={.106} turn={[Math.PI / 2, 0, 0]} color="#a2adc2" />
-      <Tube at={[0, 0, .059]} radius={index === 1 ? .43 : .343} length={.032} turn={[Math.PI / 2, 0, 0]} color="#141d31" />
-      <mesh position={[.06, -.02, .08]} scale={[1, .86, .06]}><sphereGeometry args={[.245, 24, 12]} />
-        <meshStandardMaterial color={index === 1 ? '#334e73' : '#2c3b52'} roughness={.23} metalness={.55} /></mesh>
-      {[-1, 1].map(side => <Block key={side} at={[side * .39, -.36, .053]} size={[.066, .077, .032]} color="#405570" />)}
-    </group>)}
-    <Plate at={[0, 1.11, -2.58]} size={[2.77, .91, .58]} color="#4c5957" radius={.125} />
-    <Plate at={[0, 1.67, -2.62]} size={[1.38, .84, .17]} color="#2d3939" radius={.073} finish="alloy" />
-    <Block at={[0, 1.67, -2.526]} size={[1.22, .7, .014]} color={avionics ? '#11262c' : consoleColor} />
-    <Fittings pieces={[-1,1].flatMap(side=>Array.from({length:6},(_,i)=>({at:[side*.75,1.38+i*.106,-2.491],size:[.048,.041,.028],color:i===3?accent:'#667873'})))}/>
-    <Plate at={[0,2.13,-2.53]} size={[1.33,.077,.13]} color="#61928e" finish="alloy" />
-    <Display at={[0,1.02,-2.263]} size={[.5,.117]} label="DESCENT BUS" value={ready?'ACTIVE':'ISOLATED'} tint={accent} mode="scope" />
-    {!avionics && <Display at={[0, 1.67, -2.512]} size={[1.16, .65]} label="LANDER AVIONICS" value={ready ? 'BACKUP ONLINE' : 'BACKUP OFFLINE'} tint={accent} mode="grid" />}
-    {[-.65, .65].map(x => <group key={x} position={[x, 1.67, -2.506]}>
-      {[-.38, .38].map(y => <Tube key={y} at={[0, y, 0]} radius={.023} length={.02} turn={[Math.PI / 2, 0, 0]} color="#a8b9c6" />)}
-    </group>)}
-    {[-1.09, 1.09].map(x => <group key={x} position={[x, 1.61, -2.5]}>
-      <Plate at={[0, 0, 0]} size={[.65, .62, .19]} color="#3f4e4d" radius={.052} />
-      {Array.from({ length: 5 }, (_, index) => <Block key={index} at={[-.2 + index * .1, -.014, .106]}
-        size={[.032, .024, .022]} color={index === 0 || ready ? accent : '#53675f'} glow={index === 0 || ready ? accent : undefined} />)}
-      {[-.18, 0, .18].map(knob => <Tube key={knob} at={[knob, -.13, .11]} radius={.051} length={.066} turn={[Math.PI / 2, 0, 0]} color="#9babc1" />)}
-    </group>)}
-    {[-.76, .76].map(x => <group key={x} position={[x, 0, 0]}>
-      <Tube at={[0, .89, -1.83]} radius={.072} length={.49} color="#919fb4" />
-      <Block at={[0, 1.117, -1.834]} size={[.33, .15, .36]} color="#243960" />
-      <Block at={[0, 1.46, -2.195]} size={[.24, .132, .27]} color="#60799e" turn={[-.2, 0, 0]} />
-      <Tube at={[.03, 1.53, -2.197]} radius={.056} length={.04} color={accent} />
-    </group>)}
-    <Fittings pieces={Array.from({ length: 24 }, (_, i) => ({ at: [(i % 12 - 5.5) * .134, 1.2 - Math.floor(i / 12) * .095, -2.274], size: [.078, .056, .031], color: i % 6 === 0 ? accent : i % 3 ? '#778379' : '#aaac93' }))} />
-    <group ref={fan} position={[1.89, 1.64, -2.89]}>
-      {[0, 1, 2].map(index => <Block key={index} at={[0, 0, 0]} size={[.53, .044, .051]}
-        turn={[0, 0, index * Math.PI / 3]} color="#98a9bf" />)}
-    </group>
-  </group>
 }
 
 export function SurfaceSun() {

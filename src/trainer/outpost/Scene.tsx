@@ -4,17 +4,20 @@ import { Html, OrbitControls, Stars } from '@react-three/drei'
 import type { MutableRefObject, ReactNode } from 'react'
 import type { OrbitControls as OrbitController } from 'three-stdlib'
 import { Color, DodecahedronGeometry, Group, IcosahedronGeometry, MathUtils, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
-import type { InstancedMesh } from 'three'
+import type { InstancedMesh, Scene as ThreeScene } from 'three'
 import { poseCrew, startWalk, walkTo } from './crewMotion'
 import { InteriorCrew } from './InteriorCrew'
 import { Guidance } from './Guidance'
-import { cabinScale } from './roomLayout'
-import { regolithMaps } from './materials'
+import { cabinRooms, consolePosition } from './roomLayout'
+import { PressureCabin } from './CabinStructure'
+import { CabinEquipment, CabinLights } from './Interiors'
+import { WorksiteDressing } from './SurfaceDressing'
+import { lunarReflection, regolithMaps } from './materials'
 import {
-  Astronaut, Block, Connections, Greenhouse, Habitat, Lab, Lander, Oxygen, Platform, RadioMast, Ring, Shelter, Solar, StationModel, SurfaceEquipment,
+  Astronaut, Block, Connections, Lab, LanderChassis, Oxygen, Platform, RadioMast, Ring, Shelter, Solar, StationModel, SurfaceEquipment,
 } from './models'
 import { stationHeight, stations } from './views'
-import { Earth, HelmetScene, Interior, SurfaceSun } from './HelmetScene'
+import { Earth, HelmetScene, SurfaceSun } from './HelmetScene'
 import { craterDepthAt, naturalCraters, sunPosition, terrainHeight } from './helmet'
 import type { Pilot, Room, SuitFix } from './helmet'
 import { ImpactFlight, ImpactMark } from '../impact/ImpactScene'
@@ -130,6 +133,7 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
       const distance = Math.hypot(x * .75, z)
       const rim = Math.max(0, 1 - Math.abs(Math.hypot(x + 1, z + 43) - 25) / 8)
       const powdered = Math.sin(x * .86 - z * .54) * Math.cos(z * .77 + x * .12)
+      const mottling = Math.sin(x * 1.92 + z * 1.14 + powdered * 1.4) * Math.cos(z * 1.59 - x * .73)
       const grit = Math.sin(index * 27.642) * Math.sin(index * .374)
       positions.setY(index, terrainHeight(x, z) - craterDepthAt(x, z, impacts))
       const weathered = Math.sin(x * .22 + z * .31) * Math.cos(z * .26)
@@ -138,7 +142,7 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
         const r = Math.hypot(x-c.x,z-c.z)/c.radius
         return tone + .044*Math.exp(-(((r-.95)/.24)**2)) - .067*Math.max(0,1-r*r)
       },0)
-      const shade = .346 + powdered * .028 + grit * .021 + weathered * .044 + rim * .039 - trail + craterTone
+      const shade = .346 + powdered * .024 + mottling * .014 + grit * .015 + weathered * .044 + rim * .039 - trail + craterTone
       color.setRGB(shade * 1.04, shade * 1.01, shade * .96)
       if (distance > 21) color.multiplyScalar(.98 + weathered * .07)
       colors.push(color.r, color.g, color.b)
@@ -327,6 +331,27 @@ function Effects({ cue, reduceMotion, replay }: { cue: Cue; reduceMotion: boolea
   </group>
 }
 
+function applySurfaceReflections(scene: ThreeScene, shadow: boolean, inside: boolean) {
+  const previous = scene.environment
+  const intensity = scene.environmentIntensity
+  scene.environment = lunarReflection(shadow)
+  scene.environmentIntensity = inside || shadow ? .32 : .52
+  return () => {
+    scene.environment = previous
+    scene.environmentIntensity = intensity
+  }
+}
+
+function SurfaceReflections({ shadow, inside }: { shadow: boolean; inside: boolean }) {
+  const { scene, invalidate } = useThree()
+  useLayoutEffect(() => {
+    const restore = applySurfaceReflections(scene, shadow, inside)
+    invalidate()
+    return restore
+  }, [scene, shadow, inside, invalidate])
+  return null
+}
+
 function WatchContext({ onUnavailable }: Pick<Props, 'onUnavailable'>) {
   const gl = useThree(state => state.gl)
   useEffect(() => {
@@ -363,17 +388,19 @@ function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStatio
   const conserving = cue?.activity === 'conserve'
   const motion = (run: boolean) => ({ run, replay: `${cue?.key ?? ''}/${replay}`, still: reduceMotion })
   const model = (station: Station, markerRadius: number) => ({ station, markerRadius, selected: !helmet && view.station === station, onSelect })
+  const occupiedRoom = helmet && !film ? room : null
   return <Canvas frameloop="demand" dpr={[1, 2]} shadows camera={{ position: home, fov: 37, near: .1, far: 465 }}
     gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={onReady}>
     <WatchContext onUnavailable={onUnavailable} />
-    {(!room || !helmet || film) && <>
+    <SurfaceReflections shadow={shadow} inside={!!occupiedRoom}/>
+    <>
     <color attach="background" args={[helmet ? '#03050c' : storm ? '#171625' : '#101621']} />
     <fog attach="fog" args={[helmet ? '#080b14' : storm ? '#1d1d2f' : '#171e2d', arrival ? 72 : 45, 116]} />
     <hemisphereLight args={['#ceddff', '#696473', night ? .19 : shadow ? 1.04 : 1.3]} />
     <directionalLight position={sunPosition} intensity={night ? .08 : shadow ? .65 : storm ? 1.5 : 3.32} color={shadow ? '#c7d5fa' : '#fff3dc'}
       castShadow shadow-mapSize={[4096, 4096]} shadow-camera-left={-30} shadow-camera-right={30}
       shadow-camera-top={24} shadow-camera-bottom={-24} shadow-camera-far={135} shadow-bias={-.00013} shadow-normalBias={.023} />
-    <directionalLight position={[8, 5, -10]} intensity={night ? .13 : shadow ? .48 : .61} color={storm ? '#b29de0' : '#8daae3'} />
+    <directionalLight position={[8, 5, -10]} intensity={night ? .13 : shadow ? .40 : .45} color={storm ? '#b29de0' : '#8daae3'} />
     <LunarTerrain impacts={impacts} />
     <Earth />
     {!shadow && <SurfaceSun />}
@@ -381,15 +408,25 @@ function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStatio
     {impacts.map(strike => <ImpactMark key={strike.id} strike={strike} y={terrainHeight(strike.x, strike.z) + .09} rimOnly />)}
     <Connections powered={world.powered} />
     <SurfaceEquipment powered={world.powered} />
-    <StationModel {...model('lander', 2.65)}><Lander ready={world.landerReady} /></StationModel>
-    <StationModel {...model('habitat', 3.08)}><Habitat powered={world.powered} /></StationModel>
+    <WorksiteDressing active={world.powered}/>
+    <StationModel {...model('lander', 2.75)}><LanderChassis ready={world.landerReady}/></StationModel>
+    {cabinRooms.map(id => {
+      const powered = world.powered && !(conserving && id === 'greenhouse')
+      return <PressureCabin key={id} room={id} powered={powered}
+        evacuation={id === 'shelter' && cue?.activity === 'shelter' && !reduceMotion ? `${cue.key}/${replay}` : undefined} onSelect={helmet ? undefined : () => onSelect(id)} selected={!helmet && view.station === id}>
+        {(id !== 'habitat' || occupiedRoom === id) && <CabinEquipment room={id} powered={powered} cropReady={world.cropReady}
+          cycling={cue?.activity === 'grow' && id === 'greenhouse' ? motion(true).replay : undefined}
+          reduced={reduceMotion} ready={world.landerReady} reinforced={world.reinforced} samples={world.samples} avionics={avionics && occupiedRoom === id}/>}
+        {occupiedRoom === id && <><CabinLights room={id} powered={powered}/>
+          {(id !== 'shelter' || world.crewSheltered) && <InteriorCrew key={id} room={id} paused={paused} reduced={reduceMotion}/>}
+          {id === 'lander' && avionics && <Html center position={consolePosition} zIndexRange={[9, 8]}>{consoleContent}</Html>}
+        </>}
+      </PressureCabin>
+    })}
     <StationModel {...model('oxygen', 2.13)}><Oxygen powered={world.powered} motion={motion(cue?.activity === 'oxygen' || cue?.activity === 'repair' || cue?.activity === 'backup')} /></StationModel>
     <StationModel {...model('solar', 2.83)}><Solar powered={world.powered} shadow={shadow} motion={motion(cue?.activity === 'charge')} /></StationModel>
-    <StationModel {...model('greenhouse', 2.36)}><Greenhouse powered={world.powered && !conserving} cropReady={world.cropReady}
-      motion={motion(cue?.activity === 'grow')} /></StationModel>
-    <StationModel {...model('shelter', 2.55)}><Shelter powered={world.powered} reinforced={world.reinforced}
-      adding={cue?.activity === 'reinforce'} motion={motion(cue?.activity === 'shelter')} /></StationModel>
-    <StationModel {...model('lab', 2.2)}><Lab powered={world.powered && !conserving} samples={world.samples}
+    <StationModel {...model('shelter', 2.55)} scaleHeight={false}><Shelter reinforced={world.reinforced} adding={cue?.activity === 'reinforce'}/></StationModel>
+    <StationModel {...model('lab', 2.2)} scaleHeight={false}><Lab powered={world.powered && !conserving} samples={world.samples}
       scanning={cue?.activity === 'lab' && cue.station === 'lab'} /></StationModel>
     <StationModel {...model('radio', 1.89)}><RadioMast powered={world.powered} motion={motion(cue?.activity === 'radio' || cue?.activity === 'received')} /></StationModel>
     <group position={stations.rover.position}><Platform width={3.5} depth={4.15} /></group>
@@ -399,12 +436,8 @@ function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStatio
     {cue && <Effects key={cue.key} cue={cue} reduceMotion={reduceMotion} replay={replay} />}
     {guided && taskStation && helmet && !room && !arrival && !film && <Guidance station={taskStation} rover={rover} impacts={impacts} />}
     {taskStation && !arrival && !film && (!guided || !helmet) && <TaskBeacon station={taskStation} onSelect={onSelect} />}
-    </>}
-    <group visible={!room || !helmet || !!film}><RoverWorld rover={rover} pilot={pilot} impacts={impacts} paused={paused} reduced={reduceMotion} riding={riding} driverOccupied={driverOccupied} onUpdate={onRoverUpdate} onSound={onRoverSound} /></group>
-    {room && helmet && !film && <><color attach="background" args={['#101727']} /><group scale={cabinScale[room]}><Interior room={room} landerReady={world.landerReady} avionics={avionics} paused={paused} reduced={reduceMotion} />
-      {avionics && <Html center position={[0, 1.67, -2.5]} zIndexRange={[9, 8]}>{consoleContent}</Html>}</group>
-      <InteriorCrew key={room} room={room} paused={paused} reduced={reduceMotion} />
-    </>}
+    </>
+    <group><RoverWorld rover={rover} pilot={pilot} impacts={impacts} paused={paused} reduced={reduceMotion} riding={riding} driverOccupied={driverOccupied} lights={night} onUpdate={onRoverUpdate} onSound={onRoverSound} /></group>
     {arrival ? <ArrivalCamera onEnd={onArrivalEnd} /> : film ? <DispatchCamera key={film.kind + film.title} film={film} reduced={reduceMotion} /> : !helmet ? <Camera view={view} zoom={zoom} reduceMotion={reduceMotion} cue={cue} /> : null}
     {!arrival && <HelmetScene avionics={avionics} pilot={pilot} room={room} lamp={lamp} paused={paused} cameraHeld={!!film || !helmet} watchOpen={watchOpen} rover={rover} riding={riding} reduceMotion={reduceMotion} onFix={onFix} onStep={onStep} impacts={impacts} />}
   </Canvas>

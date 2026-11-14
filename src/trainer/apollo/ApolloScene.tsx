@@ -68,6 +68,10 @@ function Eagle({ landed }: { landed: boolean }) {
     <Tube at={[0, .74, 0]} radius={.61} end={.83} length={.52} color="#454847" finish="alloy" />
     <Plate at={[0, 1.19, 0]} size={[2.72, .88, 2.52]} color={gold} radius={.19} finish="foil" />
     {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((angle, index) => <group key={angle} rotation={[0, angle, 0]}>
+      <Fittings pieces={[-.651,.651].flatMap(x=>[.91,1.13,1.35].map(y=>({
+        at:[x,y,1.365],size:[.065,.041,.032],color:'#b29360',
+      })))}/>
+      <Plate at={[0,1.482,1.26]} size={[1.653,.071,.14]} color="#baa788" finish="foil"/>
       <Plate at={[0, 1.12, 1.263]} size={[1.61, .63, .18]} color={index % 2 ? gold : foil} finish="foil" />
       <Tube at={[0, .64, 1.824]} radius={.064} length={1.91} turn={[-1.12, 0, 0]} color={alloy} finish="alloy" />
       <Tube at={[0, .72, 1.65]} radius={.099} length={.72} turn={[-1.12, 0, 0]} color="#535e5a" finish="alloy" />
@@ -84,7 +88,7 @@ function Eagle({ landed }: { landed: boolean }) {
       {[-.453, -.069].map(z => <Tube key={z} at={[side * 1.48, 2.05, z]} radius={.089} end={.051} length={.15} turn={[0, 0, Math.PI / 2]} color="#252d2d" />)}
     </group>)}
     <Plate at={[0, 1.862, .894]} size={[.586, .65, .097]} color="#81867a" />
-    <Decal at={[0, 1.84, .954]} size={[.42, .15]} title="EAGLE" />
+    <Decal at={[0, 1.84, .954]} size={[.42, .15]} title="EAGLE" subtitle="APOLLO 11 · LM–5" />
     <Fittings color="#b3ae9a" pieces={Array.from({ length: 8 }, (_, i) => ({ at: [0, .204 + i * .168, 2.36 - i * .177], size: [.51, .047, .043] }))} />
     {[-.245, .245].map(x => <Tube key={x} at={[x, .81, 1.734]} radius={.032} length={1.81} turn={[-.72, 0, 0]} color="#aead9b" />)}
     <Tube at={[-.45, 3.32, .26]} radius={.027} length={.85} color={alloy} />
@@ -99,6 +103,7 @@ function EagleCockpit({ alarm }: { alarm: boolean }) {
     <Plate at={[0, .402, .13]} size={[1.51, .07, .11]} color="#8e8b77" />
     {[-1, 1].map(side => <group key={side}>
       <Plate at={[side * .604, .025, .085]} size={[.066, .806, .127]} color="#6c756b" turn={[0, 0, side * .266]} />
+      <Fittings pieces={Array.from({length:8},(_,i)=>({at:[side*(.521 + (i%4)*.067),-.312-Math.floor(i/4)*.065,.228],size:[.037,.037,.022],color:i%3?'#9c9c82':'#b18957'}))}/>
       <Plate at={[side * .698, -.21, .103]} size={[.26, .21, .2]} color="#5e645c" />
       <Block at={[side * .68, -.167, .225]} size={[.054, .026, .023]} color={alarm ? '#ea8854' : '#a6bd82'} glow={alarm ? '#dd5a2c' : '#9dbb75'} />
       {[-.05, 0, .05].map(x => <Block key={x} at={[side * .7 + x, -.241, .209]} size={[.027, .04, .023]} color="#bcb39b" />)}

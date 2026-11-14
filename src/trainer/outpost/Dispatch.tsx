@@ -5,7 +5,7 @@ import type { Station } from './views'
 import './dispatch.css'
 
 export type Dispatch = {
-  kind: 'warning' | 'storm' | 'contact' | 'loss' | 'action'
+  kind: 'warning' | 'storm' | 'contact' | 'loss' | 'action' | 'ride'
   station: Station
   kicker: string
   title: string
@@ -21,7 +21,7 @@ export function DispatchOverlay({ dispatch, onEnd }: { dispatch: Dispatch; onEnd
       <h2>{dispatch.title}</h2>
       <div>{dispatch.message}</div>
     </div>
-    <button type="button" ref={skip} onClick={onEnd}>{dispatch.kind === 'warning' ? 'Start countdown' : 'Continue'} <ArrowRight size={16} aria-hidden="true" /><kbd>Esc</kbd></button>
+    <button type="button" ref={skip} onClick={onEnd}>{dispatch.kind === 'warning' ? 'Start countdown' : dispatch.kind === 'ride' ? 'Hop out at the site' : 'Continue'} <ArrowRight size={16} aria-hidden="true" /><kbd>Esc</kbd></button>
   </div>
 }
 

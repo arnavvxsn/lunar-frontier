@@ -163,18 +163,11 @@ export const fieldTasks: Record<'drill' | 'ice' | 'samples', Task> = {
   drill: {station:'drill', title:'Recover a core sample', kind:'sequence', steps:['Lift core tube','Set anchor feet','Lower drill head','Lock core sleeve'], order:[1,2,3,0],
     instruction:'Anchor → lower the drill → lock the sleeve → lift the core. The anchors keep the rig steady in low gravity.', data:'terrain',result:'The sleeve kept the layers in their original order.'},
   ice: {station:'ice', title:'Sort the cold-trap material', kind:'sort', batches:[{label:'Clear ice grains',keep:true},{label:'Dry basalt',keep:false},{label:'Ice-bearing regolith',keep:true},{label:'Metal scrap',keep:false}],
-    instruction:'Choose the two batches that can supply water, then send them to the collector.',data:'cold',result:'Water recovered from icy regolith can feed the recycler.'},
+    instruction:'Collect ice or soil with ice in it. Discard the dry rock and scrap, then send the sorted material to the collector.',data:'cold',result:'Water recovered from icy regolith can feed the recycler.'},
   samples: {station:'samples', title:'Collect a clean rock sample', kind:'samples', rocks:[
     {label:'Rock A',reading:'Loose dust on a broken surface',clean:false},{label:'Rock B',reading:'Touch marks on the sample face',clean:false},
     {label:'Rock C',reading:'Intact face with no handling marks',clean:true},{label:'Rock D',reading:'Metal flakes from rover traffic',clean:false}],
     instruction:'Inspect the four site samples. Seal the rock with an intact, untouched face.',data:'rocks',result:'The sample is sealed for the lab.'},
-}
-
-export const habitatTask: Task = {
-  station: 'habitat', title: 'Pressurize the crew cabin', kind: 'sequence',
-  steps: ['Confirm pressure holds', 'Close outer hatch', 'Open cabin air valve'], order: [1, 2, 0],
-  instruction: 'Close the outer hatch, open the cabin air valve, and verify that pressure holds.',
-  data: 'water', result: 'The hatch is sealed and the cabin pressure holds.',
 }
 
 export const recorderTask: Task = {

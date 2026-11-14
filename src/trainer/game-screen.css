@@ -28,7 +28,7 @@
   border-radius: 7px;
   background: #f8f9fbee;
 }
-.game-screen .outpost-viewer.exploring:not(.helmet) figcaption { bottom: 165px; }
+.game-screen .outpost-viewer.exploring:not(.helmet) figcaption { top: 66px; bottom: auto; }
 .game-screen .outpost-viewer .game-unavailable {
   position: absolute;
   z-index: 5;
@@ -54,6 +54,6 @@
   .game-view-help { top: auto; left: 13px; bottom: 111px; padding: 0; background: transparent; }
   .game-view-help p { display: none; }
   .game-screen .outpost-viewer.exploring:not(.helmet) .outpost-tools { bottom: 61px; left: 9px; width: calc(100% - 57px); padding: 7px; }
-  .game-screen .outpost-viewer.exploring:not(.helmet) figcaption { bottom: 265px; }
+  .game-screen .outpost-viewer.exploring:not(.helmet) figcaption { top: 60px; }
   .game-screen .outpost-viewer .game-unavailable { bottom: 65px; max-width: calc(100% - 28px); }
 }
