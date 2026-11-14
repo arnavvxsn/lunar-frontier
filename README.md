@@ -15,20 +15,20 @@ Open the local address printed by Vite. Use `npm run build` for a static build. 
 
 ## Apollo 11
 
-Choose **Play → Past Events → Apollo 11 · Eagle**. Watch the powered approach and guidance alarm, then steer the final descent as Neil Armstrong. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
+Choose **Play → Past Events → Apollo 11 · Eagle**. See Eagle undock from Columbia, watch the powered approach and guidance alarm, and steer the final descent as Neil Armstrong. After landing, continue to the surface epilogue. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
 
 ## Play modes
 
-- **Past Events** lets you fly the final descent of Apollo 11 or play a six-shift Shackleton simulation inspired by a recorded solar storm. Keep the crew safe and send at least three samples to Earth.
+- **Past Events** lets you fly the final descent of Apollo 11 or investigate nine real space-weather events. Each weather chapter has three illustrated scenes, two playable activities, and a debrief with primary sources. Finish a chapter to unlock its optional six-shift Shackleton drill.
 - **Future Base** gives you three quick crew checks and one field mission per day. Recover a drill core, sort water ice, and find a missing flight recorder. You can ride with the crew or drive the rover yourself. Follow the amber trail and use the onsite terminal.
 
-Press **T** to raise the left-wrist display. Press **V** to switch between the astronaut’s view and an exterior overview of Shackleton. Inside a cabin, the always-available **Exit** button returns you to the surface. Near the door, **E** does the same.
+Press **T** to raise the left-handheld tablet. Press **V** to switch between the astronaut’s view and an exterior overview of Shackleton. Inside a cabin, the always-available **Exit** button returns you to the surface. Near the door, **E** does the same.
 
 Earth uses NASA Goddard’s Blue Marble image. The sky depicts one plausible illumination geometry near Shackleton, with a low Sun and Earth near the horizon. [Blue Marble](https://science.nasa.gov/resource/blue-marble/) · [NASA SVS south-pole sky](https://science.nasa.gov/resource/earth-and-sun-from-the-moons-south-pole/)
 
 ## Explore the outpost
 
-The wrist watch opens after the skippable base arrival and shows your **Next step**. Open **Crew** to see supplies. **More** contains the rover garage, science, and help. Historical storm shifts have optional station tasks. Each completed task saves three simulated power points in that shift. The illustrated fallback keeps both modes playable on devices without WebGL.
+The handheld tablet opens after the skippable base arrival and shows your **Next step**. Open **Crew** to see supplies. **More** contains the rover garage, science, and help. Historical storm shifts have optional station tasks. Each completed task saves three simulated power points in that shift. The illustrated fallback keeps both modes playable on devices without WebGL.
 
 **Field data** links archived NASA observations and hardware records, including the LRO illumination map, Diviner temperatures, ISS water recovery, Veggie LED wavelengths, Apollo 11 samples, and the JPL mean lunar distance. Practice controls and power savings use training values.
 
@@ -46,19 +46,21 @@ Press **E** near a machine to see its work. In Future Base, bring the rover into
 
 Board from **Rover garage**, hold **W** or **Up** for two seconds for forward drive, or **S** or **Down** for four seconds for reverse. Release to coast. **E** gets you out at low speed. Tracks fade over 20 seconds. Crashes, hard landings, and nearby defense impacts damage the rover. Stop and open the garage to repair its wiring, fuse, coolant, or tire.
 
-To carry friends, open **Rover garage → Seats, crew link and repairs → Multiplayer seats** and exchange an invite and a reply for each seat. The host runs the driving simulation. Passengers have their own wrist watch displays and can repair a stopped rover. Direct connections need a network that permits peer-to-peer traffic. Solo play also lets you seat the four simulated crew members.
+To carry friends, open **Rover garage → Seats, crew link and repairs → Multiplayer seats** and exchange an invite and a reply for each seat. The host runs the driving simulation. Passengers have their own handheld tablet displays and can repair a stopped rover. Direct connections need a network that permits peer-to-peer traffic. Solo play also lets you seat the four simulated crew members.
 
-## Historical storm missions
+## Historical weather chapters
 
-The menu contains nine historical events, from the 1859 Carrington Event to the 2024 Gannon Storm. NASA CCMC’s public DONKI API supplies records for September 2017, October 2021, and May 2024, with bundled copies for offline play. The 2012 mission imagines the storm that missed Earth on a different trajectory. The fictional Shackleton missions use simulated warning windows, exposure scores, reserves, and equipment effects. The menu also displays a UTC clock and displays the latest timestamped NOAA GOES observation near Earth when available. [NASA DONKI](https://ccmc.gsfc.nasa.gov/tools/DONKI/) · [NOAA GOES data](https://www.spaceweather.gov/products/goes-proton-flux)
+The weather archive covers the 1859 Carrington Event through the 2024 Gannon Storm. Power a practice grid in Québec, point an instrument toward the 2012 eruption that missed Earth, or match measurements from Earth, the Moon and Mars. **Training** gives unlimited time. **Mission** gives 45 seconds per activity and **Commander** gives 25. The timer starts after a cutscene and retries are available. Captions, source links, simplified reconstructions and a still-image option keep each chapter readable.
 
-Choose **Training** to play at your own pace with emergency recall. **Mission** uses real-time storm deadlines, and **Commander** has shorter windows, tighter reserves, and harsher exposure penalties. After the warning cutscene, start the countdown and confirm a crew order on the wrist watch or at the shelter. When time runs out, the crew attempts a late evacuation. Running out of air or exceeding the simulated exposure limit can end the run with crew losses.
+The [chapter plan](docs/past-events-plan.md) lists the references for each historical story. NASA CCMC’s public DONKI API supplies observations for September 2017, October 2021, and May 2024. Bundled records are available offline. The atlas and tablet use practice values unless the screen names a historical observation.
+
+After the debrief, select **Try a Moon-base drill** to apply the lesson at fictional Shackleton Outpost. The drill has its own simulated limits and uses the selected difficulty. On timed levels, order the crew to safety from the tablet or shelter before the countdown ends.
 
 ## Demo for judging
 
 For the shortest demo, choose **Future Base**, make the three crew checks, and select **Ride with the crew**. Follow the amber marks at the drill and secure the core.
 
-For a timed demo, choose **Past Events → Between Apollo Missions** with **Mission** difficulty. Pick **Bank the sunlight**, **Fill the air tanks**, **Shelter the whole crew**, **Run the rock lab**, **Finish the last samples**, and **Send the full report**. This route sends four samples.
+For a timed drill demo, complete **Past Events → Between Apollo Missions** with **Mission** difficulty. Choose **Try a Moon-base drill** and pick **Bank the sunlight**, **Fill the air tanks**, **Shelter the whole crew**, **Run the rock lab**, **Finish the last samples**, and **Send the full report**. This route sends four samples.
 
 ## Science used in the game
 

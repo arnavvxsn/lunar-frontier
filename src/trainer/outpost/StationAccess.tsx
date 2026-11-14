@@ -32,7 +32,7 @@ export default function StationAccess({ station, room, onClose, onEnter, onExit,
           ? <button className="primary-button" onClick={() => onEnter(station)}>Enter {station} <ArrowRight size={16} /></button>
           : <button className="primary-button" onClick={() => { onSound(); setAuthorized(true) }}><Fingerprint size={17} /> Scan suit ID</button>)}
         {room && <button className="primary-button" onClick={onExit}>Exit to surface <ArrowRight size={16} /></button>}
-        <button className="secondary-button" onClick={onBriefing}>Open station on watch</button>
+        <button className="secondary-button" onClick={onBriefing}>Open station on tablet</button>
       </div>
     </div>
   </dialog>

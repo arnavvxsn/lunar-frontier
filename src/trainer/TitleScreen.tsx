@@ -1,18 +1,24 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, CircleHelp, History, House, Orbit, Play, Radio, Rocket, TriangleAlert } from 'lucide-react'
-import { scenarios, warningSeconds, startMission } from './mission'
+import type { CSSProperties } from 'react'
+import { ArrowLeft, ArrowRight, ArrowUpRight, Activity, BatteryCharging, BookOpen, CircleHelp, Crosshair, History, House, Orbit, Play, Radio, Rocket, Satellite, Shield, Sun } from 'lucide-react'
+import { scenarios } from './mission'
 import type { ScenarioId } from './mission'
 import { archiveRecord, eventTime, loadDonkiRecord, weatherArchive } from './weather/archive'
 import type { SolarRecord, WeatherId } from './weather/archive'
-import { difficulties } from './weather/clock'
+import { archiveTaskSeconds, difficulties } from './weather/clock'
 import type { Difficulty } from './weather/clock'
 import { apolloSource } from './apollo/flight'
+import { historyChapters } from './history/chapters'
 import LiveWeather from './weather/LiveWeather'
 import './title-screen.css'
 
 export type Observation = { record: SolarRecord; fromApi: boolean }
 export type Chapter = 'eagle' | ScenarioId
 const chapterTiles: Chapter[] = ['eagle', ...Object.values(scenarios).filter(scenario => scenario.event).map(scenario => scenario.id)]
+const chapterIcons: Record<WeatherId, typeof Sun> = {
+  apollo: Shield, carrington: Sun, quebec: BatteryCharging, march91: Activity, halloween: Satellite,
+  stereo: Crosshair, september: Radio, crossworld: Orbit, gannon: Sun,
+}
 const pageCount = Math.ceil(chapterTiles.length / 8)
 
 export default function TitleScreen({ chapter, onSelect, onStart, onFuture, returnToArchive }: {
@@ -37,7 +43,7 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
     onSelect(chapterTiles[next * 8])
   }
   const selectedDifficulty = difficulty
-  const seconds = selected && warningSeconds(startMission(selected.id, undefined, selectedDifficulty))
+  const seconds = archiveTaskSeconds[difficulty]
 
   useEffect(() => {
     if (surface !== 'history' || !event || !weatherArchive[event].window || records[event] || unavailable[event]) return
@@ -65,9 +71,9 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
     <button className="archive-back" onClick={()=>setSurface('home')}><ArrowLeft size={16}/> Home</button>
     <h1>{surface==='help'?'How to play':'Mission sources'}</h1>
     {surface==='help' ? <ul>
-      <li><strong>Past Events.</strong> Land Eagle in the Apollo 11 replay, or keep four astronauts safe in a Moon-base simulation based on a real solar storm.</li>
-      <li><strong>Future Base.</strong> Check oxygen, food, and habitat. Then bring back one field discovery each day. Buddy on your watch shows the next step.</li>
-      <li><strong>Move.</strong> Use WASD or arrows and drag to look, or use the on-screen Move and Look pads. Press E to interact and T to open your watch.</li>
+      <li><strong>Past Events.</strong> Land Eagle in the Apollo 11 replay, or play a chapter about a real space-weather event. A Moon-base practice drill is available after each weather chapter.</li>
+      <li><strong>Future Base.</strong> Check oxygen, food, and habitat. Then bring back one field discovery each day. Buddy on your tablet shows the next step.</li>
+      <li><strong>Move.</strong> Use WASD or arrows and drag to look, or use the on-screen Move and Look pads. Press E to interact and T to open your tablet.</li>
       <li><strong>Ride.</strong> The crew can drive you to a field site, or you can board at the rover and drive there yourself.</li>
     </ul> : <><p>Historical observations and records ground the missions. The outpost, flight controls, and survival forecasts are simulated.</p><ul>
       <li><a href={apolloSource} target="_blank" rel="noreferrer">NASA Apollo 11 landing record ↗</a></li>
@@ -75,7 +81,7 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
       <li><a href="https://science.nasa.gov/resource/blue-marble/" target="_blank" rel="noreferrer">Earth image · NASA Goddard Blue Marble ↗</a></li>
       <li><a href="https://science.nasa.gov/resource/earth-and-sun-from-the-moons-south-pole/" target="_blank" rel="noreferrer">Shackleton sky · NASA Scientific Visualization Studio ↗</a></li>
       <li><a href="https://www.spaceweather.gov/products/goes-proton-flux" target="_blank" rel="noreferrer">NOAA GOES measurements ↗</a></li>
-      {Object.values(weatherArchive).map(item=><li key={item.title}><a href={item.source} target="_blank" rel="noreferrer">{item.title} ↗</a></li>)}
+      {Object.entries(historyChapters).map(([id, item])=><li key={id}><a href={item.source.url} target="_blank" rel="noreferrer">{weatherArchive[id as WeatherId].title} · {item.source.title} ↗</a></li>)}
     </ul></>}
   </section></main>
   if (surface === 'modes') return <main className="game-title-screen lunar-modes">
@@ -85,7 +91,7 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
       <div className="mode-grid">
         <button className="mode-tile mode-past" onClick={() => setSurface('history')}>
           <span className="mode-icon"><History size={25} /></span>
-          <span className="mode-tile-copy"><strong>Past Events</strong><span>Take the controls of Apollo 11 or face a solar storm based on real records.</span>
+          <span className="mode-tile-copy"><strong>Past Events</strong><span>Take the controls of Apollo 11 or investigate nine real space-weather events.</span>
           <span className="mode-action">Choose an event <ArrowRight size={18}/></span></span>
         </button>
         <button className="mode-tile mode-future" onClick={onFuture}>
@@ -105,8 +111,9 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
       }}>
         {chapterTiles.slice(page*8,page*8+8).map(id=>{
           const mission=id==='eagle'?null:scenarios[id]
-          const Icon = mission ? TriangleAlert : Rocket
-          return <button key={id} className={`mission-tile ${mission ? 'archive' : 'eagle'}`} aria-pressed={chapter===id} onClick={()=>onSelect(id)}>
+          const data = mission?.event ? historyChapters[mission.event] : null
+          const Icon = mission?.event ? chapterIcons[mission.event] : Rocket
+          return <button key={id} className={`mission-tile ${mission ? 'archive' : 'eagle'}`} aria-pressed={chapter===id} onClick={()=>onSelect(id)} style={data ? { '--chapter-accent': data.color } as CSSProperties : undefined}>
             <Icon size={24} aria-hidden="true"/><span><small>{mission?.event ? weatherArchive[mission.event].date : 'July 1969'}</small><strong>{mission?.title??'Apollo 11 · Eagle'}</strong></span>
           </button>
         })}
@@ -115,14 +122,15 @@ export default function TitleScreen({ chapter, onSelect, onStart, onFuture, retu
       <section className="archive-preview lunar-selection" aria-label="Mission details">
         <div><p className="archive-source"><Radio size={15} aria-hidden="true" /> {prologue ? 'NASA Apollo 11 mission record' : entry?.era ?? 'Training mission'}</p>
         <h2>{prologue ? 'The Eagle' : selected?.title}</h2>
-        <p>{prologue ? 'Take manual control of Eagle. Fly past the boulders and land on clear ground before fuel runs out.' : selected?.description}</p>
+        <p>{prologue ? 'Take manual control of Eagle. Fly past the boulders and land on clear ground before fuel runs out.' : event ? historyChapters[event].tasks[0].instruction : selected?.description}</p>
+        {event && <p className="archive-activity-preview">You’ll play <strong>{historyChapters[event].tasks[0].title.toLowerCase()}</strong> and <strong>{historyChapters[event].tasks[1].title.toLowerCase()}</strong>.</p>}
         {record && <><p>{eventTime(record.time)} · {record.instrument}</p><p role="status">{observation ? 'Historical record retrieved from NASA’s API' : event && unavailable[event] ? 'Using the bundled NASA record' : 'Checking NASA’s archive · bundled record ready'}</p></>}
         {(prologue || entry) && <a href={prologue ? apolloSource : record?.url ?? entry?.source} target="_blank" rel="noreferrer">Open historical record <ArrowUpRight size={14} aria-hidden="true" /></a>}</div>
         <div className="lunar-selection-controls">
           {event && <label className="archive-difficulty">Difficulty <select value={difficulty} onChange={change => setDifficulty(change.target.value as Difficulty)}>
             {Object.entries(difficulties).map(([key, choice]) => <option key={key} value={key}>{choice.label}</option>)}
-          </select><small>{difficulties[difficulty].note}{seconds ? ` ${seconds}s to respond once alerted.` : ''}</small></label>}
-          <button className="launch-mission" type="button" onClick={() => onStart(selectedDifficulty, record ? { record, fromApi: !!observation } : undefined)}>{prologue ? 'Fly Apollo 11' : 'Play storm simulation'} <ArrowRight size={20} aria-hidden="true" /></button>
+          </select><small>{seconds ? `${seconds}s per tablet activity. You can retry any task.` : 'Explore the event at your own pace.'}</small></label>}
+          <button className="launch-mission" type="button" onClick={() => onStart(selectedDifficulty, record ? { record, fromApi: !!observation } : undefined)}>{prologue ? 'Fly Apollo 11' : 'Play chapter'} <ArrowRight size={20} aria-hidden="true" /></button>
         </div>
       </section>
       <details className="archive-weather-details"><summary>Check live space weather</summary><LiveWeather /></details>

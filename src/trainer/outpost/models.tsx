@@ -59,8 +59,8 @@ export function Plate({ at, size, color = shell, radius = .07, turn, finish = 'p
   </mesh>
 }
 
-export function Decal({ at, size, title, accent = '#314771', turn, subtitle = 'SHACKLETON OUTPOST' }: {
-  at: Position; size: [number, number]; title: string; accent?: string; turn?: Position; subtitle?: string
+export function Decal({ at, size, title, accent = '#314771', turn, subtitle = 'SHACKLETON OUTPOST', branded = true }: {
+  at: Position; size: [number, number]; title: string; accent?: string; turn?: Position; subtitle?: string; branded?: boolean
 }) {
   const map = useMemo(() => {
     const canvas = document.createElement('canvas')
@@ -76,20 +76,20 @@ export function Decal({ at, size, title, accent = '#314771', turn, subtitle = 'S
       ctx.strokeRect(1.5, 1.5, 253, 89)
       ctx.fillStyle = accent
       ctx.fillRect(5, 5, 45, 82)
-      paintMissionMark(ctx, 27.5, 40, 32)
+      if (branded) paintMissionMark(ctx, 27.5, 40, 32)
       ctx.font = 'bold 26px sans-serif'
       ctx.fillText(title, 58, 37, 190)
       ctx.font = 'bold 11px monospace'
       ctx.fillText(subtitle, 58, 57, 189)
       ctx.fillRect(58, 65, 187, 1)
       for (let i = 0; i < 12; i++) ctx.fillRect(58 + i * 8, 72, i % 3 ? 4 : 2, 5)
-      ctx.fillText('LUNAR FRONTIER', 156, 79, 91)
+      if (branded) ctx.fillText('LUNAR FRONTIER', 156, 79, 91)
     }
     const texture = new CanvasTexture(canvas)
     texture.colorSpace = SRGBColorSpace
     texture.anisotropy = 12
     return texture
-  }, [title, accent, subtitle])
+  }, [title, accent, subtitle, branded])
 
   useEffect(() => () => map.dispose(), [map])
   return <mesh position={at} rotation={turn}>
@@ -443,13 +443,13 @@ function SuitSegment({ at, radius, length, color = shell, scale = [1, 1, 1] }: {
   </mesh>
 }
 
-export function Astronaut({ index, rig, seated = false }: { index: number; rig: (slot: number, group: Group | null) => void; seated?: boolean }) {
+export function Astronaut({ index, rig, seated = false, fictionalMarks = true }: { index: number; rig: (slot: number, group: Group | null) => void; seated?: boolean; fictionalMarks?: boolean }) {
   const color = stripes[index]
   const name = ['COMMANDER', 'ENGINEER', 'SCIENCE', 'PILOT'][index]
   return <>
     <group position={[0, 1.19, 0]} ref={part => { rig(0, part) }}>
       <Plate at={[0, .105, -.205]} size={[.42, .51, .28]} radius={.09} color="#adae9f" />
-      <Decal at={[0, .177, -.363]} size={[.258, .085]} title={`EVA 0${index + 1}`} turn={[0, Math.PI, 0]} accent={color} />
+      {fictionalMarks && <Decal at={[0, .177, -.363]} size={[.258, .085]} title={`EVA 0${index + 1}`} turn={[0, Math.PI, 0]} accent={color} />}
       <Fittings color="#576060" pieces={Array.from({ length: 6 }, (_, i) => ({ at: [0, -.087 + i * .032, -.374], size: [.213, .014, .018] }))} />
       <Cable points={[[.18, .21, -.32], [.254, .21, -.228], [.258, .36, -.084], [.18, .394, .015]]} radius={.022} color="#454b49" />
       <Cable points={[[-.17, -.042, -.32], [-.239, -.075, -.137], [-.211, -.063, .08], [-.104, -.03, .183]]} radius={.023} color="#b28b50" />
@@ -464,10 +464,10 @@ export function Astronaut({ index, rig, seated = false }: { index: number; rig: 
       <Fittings pieces={[-1,1].flatMap(side=>[.087,.179,.247].map(y=>({
         at:[side*.143,y,.182], size:[.038,.042,.033],color:'#6d7b7d',
       })))}/>
-      <Decal at={[0, .094, .2]} size={[.186, .064]} title={name} accent={color} />
+      {fictionalMarks && <Decal at={[0, .094, .2]} size={[.186, .064]} title={name} accent={color} />}
       <Block at={[0, .019, .201]} size={[.14, .019, .01]} color={color} />
       <Fittings pieces={[-.126, .126].flatMap(x => [.044, .085, .126].map((y, i) => ({ at: [x, y, .181], size: [.031, .023, .03], color: i === 1 ? '#d6ad62' : '#6e8e87' })))} />
-      <MissionBadge at={[-.139,.216,.146]} size={.102} />
+      {fictionalMarks && <MissionBadge at={[-.139,.216,.146]} size={.102} />}
       <Plate at={[0, -.074, .146]} size={[.118, .07, .047]} color="#a59a82" />
       <Tube at={[0, .358, .009]} radius={.149} length={.072} color={suitSeam} />
       <group position={[0, .489, .012]} ref={part => { rig(1, part) }}>

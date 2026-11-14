@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowLeft, Compass, Ellipsis, HeartPulse, Watch, X } from 'lucide-react'
-import './watch.css'
+import { ArrowLeft, Compass, Ellipsis, HeartPulse, Tablet, X } from 'lucide-react'
+import './tablet.css'
 
 const screens = [
   { id: 'goal', label: 'Next step', icon: Compass },
@@ -9,14 +9,14 @@ const screens = [
   { id: 'apps', label: 'More', icon: Ellipsis },
 ] as const
 
-export function WatchBuddy({ hint }: { hint: string }) {
-  return <aside className="watch-buddy" aria-label="Buddy guidance">
+export function TabletBuddy({ hint }: { hint: string }) {
+  return <aside className="tablet-buddy" aria-label="Buddy guidance">
     <span aria-hidden="true" className="buddy-avatar"><i/><i/></span>
     <div><strong>Buddy</strong><p>{hint}</p></div>
   </aside>
 }
 
-export default function WristWatch({ context, open, urgent, onClose, status, apps, detail, onBack, children }: {
+export default function MissionTablet({ context, open, urgent, onClose, status, apps, detail, onBack, children }: {
   context: string; open: boolean; urgent: boolean; onClose: () => void
   detail: { title: string; content: ReactNode } | null; onBack: () => void
   status: ReactNode; apps: ReactNode; children: ReactNode
@@ -60,19 +60,19 @@ export default function WristWatch({ context, open, urgent, onClose, status, app
   }, [active, context, detail?.title])
 
   const returnToGoal = () => { setScreen('goal'); onBack() }
-  return <dialog className="mission-tablet wrist-watch" ref={dialog} aria-labelledby="tablet-title" onCancel={event => {
+  return <dialog className="mission-tablet" ref={dialog} aria-labelledby="tablet-title" onCancel={event => {
     event.preventDefault()
     onClose()
   }}>
     <div className="tablet-device">
       <header className="tablet-toolbar">
-        <div className="tablet-title"><span><Watch size={21} aria-hidden="true"/></span><div>
-          <h2 id="tablet-title" ref={title} tabIndex={-1}>Wrist watch</h2>
+        <div className="tablet-title"><span><Tablet size={21} aria-hidden="true"/></span><div>
+          <h2 id="tablet-title" ref={title} tabIndex={-1}>Mission tablet</h2>
           <p>{context}</p>
         </div></div>
-        <button className="tablet-close" type="button" aria-label="Lower watch" onClick={onClose}><X size={21} aria-hidden="true"/><kbd>Esc</kbd></button>
+        <button className="tablet-close" type="button" aria-label="Lower tablet" onClick={onClose}><X size={21} aria-hidden="true"/><kbd>Esc</kbd></button>
       </header>
-      <nav className="tablet-navigation" aria-label="Watch views">
+      <nav className="tablet-navigation" aria-label="Tablet views">
         {screens.filter(item => !urgent || item.id === 'goal').map(({ id, label, icon: Icon }) => <button key={id} type="button"
           aria-current={!detail && active === id ? 'page' : undefined} onClick={() => { setScreen(id); onBack() }}><Icon size={17} aria-hidden="true"/>{label}</button>)}
       </nav>
@@ -84,6 +84,5 @@ export default function WristWatch({ context, open, urgent, onClose, status, app
         </section> : active === 'goal' ? children : active === 'crew' ? status : apps}
       </div>
     </div>
-    <div className="watch-projector" aria-hidden="true"/>
   </dialog>
 }

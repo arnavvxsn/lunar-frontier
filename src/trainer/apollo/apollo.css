@@ -42,3 +42,11 @@
   .apollo-telemetry strong { font-size:14px; }
 }
 .apollo-handoff{display:grid;place-content:center;gap:8px;text-align:center;position:fixed;inset:0;z-index:20;background:#020810;color:#d7edf1;animation:apollo-fade .65s ease both}.apollo-handoff strong{font:400 38px/1 var(--serif)}.apollo-handoff span{text-transform:uppercase;letter-spacing:.15em;font-size:11px}@keyframes apollo-fade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:reduce){.apollo-handoff{animation:none}}
+
+.apollo-top > div { display: flex; align-items: center; gap: 7px; }
+.apollo-top button[aria-pressed=true] { border-color: #8ecabd; color: #cdf2df; }
+.apollo-caption-enter { animation: apollo-scene-caption .55s ease-out both; }
+@keyframes apollo-scene-caption {
+  from { opacity: 0; transform: translateY(10px); }
+}
+@media (prefers-reduced-motion: reduce) { .apollo-caption-enter { animation: none; } }

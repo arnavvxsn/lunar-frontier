@@ -22,3 +22,10 @@
 .archive-weather-details { color: #c6deeb; }
 @media (max-width:600px) { .mode-grid { grid-template-columns: 1fr; } .mode-tile { min-height: 170px; } .lunar-picker .mission-tile { aspect-ratio: 2; } }
 @media (prefers-reduced-motion: reduce) { .mode-tile { transition: none; } }
+
+.mission-tile.archive {
+  background: linear-gradient(151deg, color-mix(in srgb,var(--chapter-accent,#8dc7d7),#152333 84%),#0e1929f2);
+}
+.mission-tile.archive svg { color: var(--chapter-accent,#8dc7d7); }
+.mission-tile.archive[aria-pressed=true] { border-color: var(--chapter-accent,#8dc7d7); }
+.archive-activity-preview { color: #bbe0e6; }

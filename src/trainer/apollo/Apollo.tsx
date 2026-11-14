@@ -4,6 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, CirclePause, CirclePlay, Gau
 import { apolloGround, apolloReport, apolloSource, emptyInputs, initialDescent, landingZone, safeDescent, safeDrift, stepFlight } from './flight'
 import type { Descent, Inputs } from './flight'
 import type { ApolloStage } from './ApolloScene'
+import { useMissionAudio } from '../outpost/sound'
 import './apollo.css'
 
 const ApolloScene = lazy(() => import('./ApolloScene'))
@@ -21,7 +22,9 @@ class FlightBoundary extends Component<{ children: ReactNode; onUnavailable: () 
 
 export default function Apollo({ onBack, onContinue }: { onBack: () => void; onContinue: () => void }) {
   const [departing,setDeparting] = useState(false)
-  const [stage, setStage] = useState<ApolloStage>('approach')
+  const [stage, setStage] = useState<ApolloStage>('separation')
+  const [audio, setAudio] = useState(false)
+  const play = useMissionAudio(audio)
   const [paused, setPaused] = useState(false)
   const [unavailable, setUnavailable] = useState(false)
   const [reduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -126,7 +129,7 @@ export default function Apollo({ onBack, onContinue }: { onBack: () => void; onC
         <Suspense fallback={<p className="apollo-loading">Loading Eagle…</p>}><ApolloScene key={attempt} stage={stage} flight={flight} controls={controls} paused={paused} reduced={reduced} onSnapshot={onSnapshot} /></Suspense>
       </FlightBoundary>}
     </div>
-    <header className="apollo-top"><span><Orbit size={19} /> APOLLO 11 <small>20 JUL 1969 · SEA OF TRANQUILITY</small></span><button onClick={onBack}>Mission menu</button></header>
+    <header className="apollo-top"><span><Orbit size={19} /> APOLLO 11 <small>20 JUL 1969 · SEA OF TRANQUILITY</small></span><div><button onClick={()=>{ if (!audio) play('radio',.55,true); setAudio(!audio) }} aria-pressed={audio}>Sound</button><button onClick={onBack}>Mission menu</button></div></header>
     {stage === 'manual' ? <>
       <h1 className="apollo-sr-only" tabIndex={-1} ref={heading}>Manual descent</h1>
       <div className="apollo-telemetry" aria-label="Eagle instruments">
@@ -153,19 +156,23 @@ export default function Apollo({ onBack, onContinue }: { onBack: () => void; onC
         controls.current = { ...emptyInputs }; setPaused(!paused); heading.current?.focus()
       }}>{paused ? <CirclePlay size={18} /> : <CirclePause size={18} />}{paused ? 'Resume' : 'Pause'}</button><button onClick={abort}>Abort</button></div>
       {paused && <div className="apollo-paused" role="status">Descent paused</div>}
-    </> : <section className={`apollo-caption${stage === 'loss' ? ' apollo-loss' : ''}`}>
-      <p className="apollo-kicker">{stage === 'approach' ? 'Apollo 11 · Approach' : stage === 'alarm' ? 'Apollo 11 · Guidance' : 'Apollo 11 · Debrief'}</p>
-      <h1 tabIndex={-1} ref={heading}>{stage === 'approach' ? 'The Eagle' : stage === 'alarm' ? 'Program alarm 1202' : stage === 'touchdown' ? 'Eagle has landed.' : snapshot.result === 'aborted' ? 'Descent aborted.' : 'Eagle lost.'}</h1>
+    </> : <section key={stage} className={`apollo-caption apollo-caption-enter${stage === 'loss' ? ' apollo-loss' : ''}`}>
+      <p className="apollo-kicker">{stage === 'separation' ? 'Apollo 11 · Lunar orbit' : stage === 'approach' ? 'Apollo 11 · Approach' : stage === 'alarm' ? 'Apollo 11 · Guidance' : 'Apollo 11 · Tranquility Base'}</p>
+      <h1 tabIndex={-1} ref={heading}>{stage === 'separation' ? 'Two ships, one mission' : stage === 'approach' ? 'The Eagle' : stage === 'alarm' ? 'Program alarm 1202' : stage === 'touchdown' ? 'Eagle has landed.' : stage === 'surface' ? 'Tranquility Base' : snapshot.result === 'aborted' ? 'Descent aborted.' : 'Eagle lost.'}</h1>
+      {stage === 'separation' && <p>In lunar orbit, Eagle undocks from Columbia. Neil Armstrong and Buzz Aldrin head for the surface while Michael Collins stays in orbit.</p>}
       {stage === 'approach' && <p>Michael Collins stays in lunar orbit. Inside Eagle, you take the seat of Commander Neil Armstrong as Buzz Aldrin calls out the descent.</p>}
       {stage === 'alarm' && <p>Houston cleared the computer alarm. The guidance computer is still doing its essential work. The problem now is the terrain ahead. Take over and fly Eagle past the boulders.</p>}
       {stage === 'touchdown' && <p>On July 20, 1969, Armstrong steered past the rough terrain while Aldrin called altitude and speed. They landed safely at Tranquility Base.</p>}
+      {stage === 'surface' && <p>Later, Armstrong and Aldrin stepped onto the Moon, set up experiments, and gathered rocks to take home. Collins stayed in orbit for the return trip.</p>}
       {stage === 'loss' && <p>{snapshot.reason} <strong>In your simulation{snapshot.result === 'crashed' ? ', the crew was lost' : ', the crew survived the abort'}.</strong> The Apollo 11 crew landed safely in 1969.</p>}
       <div className="apollo-caption-actions">
-        {stage === 'approach' && <button className="apollo-primary" onClick={() => setStage('alarm')}>Begin powered descent <Rocket size={18} /></button>}
-        {stage === 'alarm' && <button className="apollo-primary" onClick={startManual}>Take manual control <Gauge size={18} /></button>}
-        {stage === 'touchdown' && <button className="apollo-primary" disabled={departing} onClick={()=>setDeparting(true)}>Back to Past Events <ArrowRight size={18} /></button>}
+        {stage === 'separation' && <button className="apollo-primary" onClick={() => {play('radio',.58);setStage('approach')}}>Follow Eagle <ArrowRight size={18}/></button>}
+        {stage === 'approach' && <button className="apollo-primary" onClick={() => {play('radio',.56);setStage('alarm')}}>Begin powered descent <Rocket size={18} /></button>}
+        {stage === 'alarm' && <button className="apollo-primary" onClick={() => {play('switch',.6);startManual()}}>Take manual control <Gauge size={18} /></button>}
+        {stage === 'touchdown' && <button className="apollo-primary" onClick={()=>{play('accept',.56);setStage('surface')}}>See what happened next <ArrowRight size={18} /></button>}
+        {stage === 'surface' && <button className="apollo-primary" disabled={departing} onClick={()=>setDeparting(true)}>Back to Past Events <ArrowRight size={18} /></button>}
         {stage === 'loss' && <button className="apollo-primary" onClick={startManual}>Retry final descent <TriangleAlert size={18} /></button>}
-        {(stage === 'touchdown' || stage === 'loss') && <a href={stage === 'touchdown' ? apolloSource : apolloReport} target="_blank" rel="noreferrer">Read NASA’s account ↗</a>}
+        {(stage === 'surface' || stage === 'loss') && <a href={stage === 'surface' ? apolloSource : apolloReport} target="_blank" rel="noreferrer">Read NASA’s account ↗</a>}
       </div>
       {stage === 'alarm' && <small>Training reconstruction · compressed time and simplified flight controls</small>}
     </section>}

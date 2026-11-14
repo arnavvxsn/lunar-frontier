@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, use
 import type { MutableRefObject, ReactNode, Ref } from 'react'
 import {
   ArrowDown, ArrowRight, BatteryCharging, Box, Check, Eye, FlaskConical, House, MapPin, Minus, Moon, Orbit, Plus, Radio,
-  Rocket, RotateCcw, Shield, Sprout, Sun, Watch, TriangleAlert, Truck, Users, Wind, Wrench,
+  Rocket, RotateCcw, Shield, Sprout, Sun, Tablet, TriangleAlert, Truck, Users, Wind, Wrench,
 } from 'lucide-react'
 import { outcomeCue, radioCue, stations, worldState } from './views'
 import type { Flight, Station } from './views'
@@ -55,7 +55,7 @@ type Props = {
   rover: MutableRefObject<RoverRuntime>; riding: number | null; setRiding: (seat: number | null) => void
   crewPassengers: number[]; driverOccupied: boolean
   roverStatus: RoverState; onRoverUpdate: (state: RoverState) => void
-  watchOpen: boolean; guided: boolean; objectiveText?: string; roverWaypoint: boolean; drop: SurfaceDrop | null
+  tabletRaised: boolean; guided: boolean; objectiveText?: string; roverWaypoint: boolean; drop: SurfaceDrop | null
   paused: boolean
   audioOn: boolean
   playSound: ReturnType<typeof useMissionAudio>
@@ -78,7 +78,7 @@ class SceneBoundary extends Component<{ children: ReactNode; onUnavailable: () =
   render() { return this.state.failed ? null : this.props.children }
 }
 
-export default function OutpostViewer({ mission, light, outcome, flight, onBriefing, viewerRef, replay, onReplay, task, taskDone, onStation, rover, riding, setRiding, crewPassengers, driverOccupied, roverStatus, onRoverUpdate, watchOpen, guided, objectiveText, roverWaypoint, drop, paused, audioOn, playSound, onAudio, onLanderReady, arrival, arrivalTitle, onArrivalEnd, film, deadline, onFilmEnd, incoming, onSceneState }: Props) {
+export default function OutpostViewer({ mission, light, outcome, flight, onBriefing, viewerRef, replay, onReplay, task, taskDone, onStation, rover, riding, setRiding, crewPassengers, driverOccupied, roverStatus, onRoverUpdate, tabletRaised, guided, objectiveText, roverWaypoint, drop, paused, audioOn, playSound, onAudio, onLanderReady, arrival, arrivalTitle, onArrivalEnd, film, deadline, onFilmEnd, incoming, onSceneState }: Props) {
   const [unavailable, setUnavailable] = useState(false)
   const [reduceMotion, setReduceMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [look, setLook] = useState<{ context: string; station: Station | null; revision: number } | null>(null)
@@ -365,7 +365,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         onLostPointerCapture={() => { drag.current = null }}>
         <SceneBoundary onUnavailable={disableScene}>
           <Suspense fallback={<span className="outpost-loading"><Orbit size={17} aria-hidden="true" /> Loading Shackleton…</span>}>
-            <Scene watchOpen={watchOpen} guided={guided} rover={rover} riding={riding} driverOccupied={driverOccupied} onRoverUpdate={onRoverUpdate} onRoverSound={playSound} helmet={helmet} room={room} film={film} arrival={arrival && !reduceMotion} onArrivalEnd={onArrivalEnd} avionics={avionics} consoleContent={avionics ? <Avionics ready={mission.landerReady} onReady={onLanderReady} onBack={() => setAvionics(false)} onSound={playSound} /> : null} night={helmet && night} lamp={lamp} paused={blocked}
+            <Scene tabletRaised={tabletRaised} guided={guided} rover={rover} riding={riding} driverOccupied={driverOccupied} onRoverUpdate={onRoverUpdate} onRoverSound={playSound} helmet={helmet} room={room} film={film} arrival={arrival && !reduceMotion} onArrivalEnd={onArrivalEnd} avionics={avionics} consoleContent={avionics ? <Avionics ready={mission.landerReady} onReady={onLanderReady} onBack={() => setAvionics(false)} onSound={playSound} /> : null} night={helmet && night} lamp={lamp} paused={blocked}
               pilot={pilot} onFix={reportFix} onStep={stepSound} incoming={incoming} impacts={mission.radar?.impacts ?? NO_IMPACTS} view={view} zoom={zoom} cue={cue} replay={replay} light={light} world={world} reduceMotion={reduceMotion}
               taskStation={task && !taskDone ? task.station : null} onSelect={selectModel} onUnavailable={disableScene} onReady={sceneReady} />
           </Suspense>
@@ -384,8 +384,8 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         </button>
       </div>}
       {!arrival && !avionics && !film && <div className="outpost-view-actions">
-        <div className="outpost-tablet-button"><button type="button" onClick={onBriefing}><Watch size={18} aria-hidden="true" />
-          {outcome ? 'Shift recap' : 'Watch'} <kbd>T</kbd></button></div>
+        <div className="outpost-tablet-button"><button type="button" onClick={onBriefing}><Tablet size={18} aria-hidden="true" />
+          {outcome ? 'Shift recap' : 'Tablet'} <kbd>T</kbd></button></div>
         {useScene && <div className="outpost-view-toggle">
           <button type="button" aria-pressed={helmet} onClick={event => {
             const frame = event.currentTarget.closest<HTMLElement>('.outpost-viewer')
@@ -448,7 +448,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         </div>
       </div>
     </div>}
-    {helmet && !arrival && !avionics && !film && <div className="game-view-help"><p>{riding===0?'WASD drive · E exits at low speed':riding!==null?'Passenger · T watch · E exits at low speed':'WASD move · E interact · Space hop · Shift run'}</p>
+    {helmet && !arrival && !avionics && !film && <div className="game-view-help"><p>{riding===0?'WASD drive · E exits at low speed':riding!==null?'Passenger · T tablet · E exits at low speed':'WASD move · E interact · Space hop · Shift run'}</p>
       {cue && <button className="text-button" onClick={() => { if (!room) pilot.current.face = stations[cue.station].position; onReplay() }}>Replay action <RotateCcw size={14} /></button>}
     </div>}
     {stationAccess && <StationAccess key={stationAccess} station={stationAccess} room={room}

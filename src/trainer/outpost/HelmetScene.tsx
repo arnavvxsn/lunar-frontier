@@ -15,16 +15,17 @@ import { Fittings } from './hardware'
 
 
 type Controls = {
-  avionics: boolean; pilot: MutableRefObject<Pilot>; room: Room | null; lamp: boolean; paused: boolean; cameraHeld: boolean; watchOpen: boolean; reduceMotion: boolean
+  avionics: boolean; pilot: MutableRefObject<Pilot>; room: Room | null; lamp: boolean; paused: boolean; cameraHeld: boolean; tabletRaised: boolean; reduceMotion: boolean
   rover: MutableRefObject<RoverRuntime>; riding: number | null
   onFix: (fix: SuitFix) => void; onStep: () => void; impacts: readonly Impact[]
 }
 
-export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, watchOpen, rover, riding, reduceMotion, onFix, onStep, impacts }: Controls) {
+export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, tabletRaised, rover, riding, reduceMotion, onFix, onStep, impacts }: Controls) {
   const glance = useRef<{ yaw: number; pitch: number } | null>(null)
   const gloveRig = useRef<Group>(null)
   const gloves = useRef<(Group | null)[]>([])
-  const wristLift = useRef(0)
+  const tabletLift = useRef(0)
+  const tabletRig = useRef<Group>(null)
   const swing = useRef(0)
   const riderLook = useRef({yaw:0,pitch:0})
   const position = useRef({ ...spawn, y: 0, pitch: spawnPitch, v: 0, stride: 0, report: 0, print: 0, dustAge: 99, bounced: false })
@@ -73,7 +74,7 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
 
   useEffect(() => {
     invalidate()
-  }, [room, paused, avionics, cameraHeld, watchOpen, invalidate])
+  }, [room, paused, avionics, cameraHeld, tabletRaised, invalidate])
 
   function poseGloves(visible: boolean, height: number, stride: number) {
     if (!gloveRig.current) return
@@ -84,20 +85,25 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       if (!hand) return
       const side = i ? 1 : -1
       const wave = reduceMotion ? 0 : Math.sin(stride * 5.7 + i * Math.PI) * swing.current
-      const lift = i === 0 ? wristLift.current : 0
-      hand.position.set(side * .4 + lift * .105, -.385 + wave * .038 + Math.min(height,1.3)*.019 + lift * .185, -.69 + wave*.029 + lift*.085)
-      hand.rotation.set(wave*.2 + lift*.08, lift*.28, lift*.62)
+      const lift = tabletLift.current
+      hand.position.set(side * (.4 - lift * .124), -.385 + wave * .038 + Math.min(height,1.3)*.019 + lift * .125, -.69 + wave*.029 - lift*.10)
+      hand.rotation.set(wave*.2 + lift*.08, -side*lift*.24, side*lift*.25)
     })
+    if (tabletRig.current) {
+      const lift = tabletLift.current
+      tabletRig.current.visible = lift > .017
+      tabletRig.current.position.set(0, -.73+lift*.47, -.86)
+      tabletRig.current.rotation.x = -.89+lift*.68
+    }
   }
-
 
   useFrame((scene, frame) => {
     if (cameraHeld) return
     const state = position.current
     const input = pilot.current
     const dt = Math.min(frame, .04)
-    const wristTarget = watchOpen ? 1 : 0
-    wristLift.current = reduceMotion ? wristTarget : MathUtils.damp(wristLift.current, wristTarget, 13, dt)
+    const tabletTarget = tabletRaised ? 1 : 0
+    tabletLift.current = reduceMotion ? tabletTarget : MathUtils.damp(tabletLift.current, tabletTarget, 13, dt)
     const cabin = room && cabins[room]
     const { reset, doorway, face, jump, move, look, keys, run, dismount } = takeInput(input, paused)
     if (reset) {
@@ -116,10 +122,10 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       if (!paused) { riderLook.current.yaw = MathUtils.clamp(riderLook.current.yaw - look[0] * .003,-1.55,1.55); riderLook.current.pitch = MathUtils.clamp(riderLook.current.pitch - look[1] * .003,-.65,.63) }
       camera.rotation.set(-.09 + riderLook.current.pitch + car.pitch * .39, car.yaw + Math.PI + riderLook.current.yaw + shake * .07, -car.roll * .42, 'YXZ')
       if (scene.camera instanceof PerspectiveCamera && scene.camera.fov !== 61) { scene.camera.fov = 61; scene.camera.updateProjectionMatrix() }
-      poseGloves(watchOpen,0,0)
+      poseGloves(tabletRaised,0,0)
       state.report += dt
       if (state.report > .12) { state.report = 0; onFix({ x:car.x, z:car.z, heading:Math.round((540 - car.yaw * 180 / Math.PI) % 360), altitude:0, nearest:'rover' }) }
-      if (!paused || Math.abs(wristLift.current - wristTarget) > .004) invalidate()
+      if (!paused || Math.abs(tabletLift.current - tabletTarget) > .004) invalidate()
       return
     }
     riderLook.current.yaw = riderLook.current.pitch = 0
@@ -251,11 +257,20 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, w
       const heading = Math.round(((360 - MathUtils.radToDeg(yaw)) % 360 + 360) % 360)
       onFix({ x: state.x, z: state.z, heading, altitude: state.y, nearest: room === 'lander' && state.z > -.18 ? null : room ?? (nearRover && !field && !atHatch ? 'rover' : nearby) })
     }
-    if (!paused || Math.abs(wristLift.current - wristTarget) > .004 || Math.abs(consoleFocus.current - focus) > .004 || state.report < dt + .01) invalidate()
+    if (!paused || Math.abs(tabletLift.current - tabletTarget) > .004 || Math.abs(consoleFocus.current - focus) > .004 || state.report < dt + .01) invalidate()
   })
 
   return <>
-    {!cameraHeld && <group ref={gloveRig}>{[-1,1].map((side,i)=><group key={side} ref={node=>{gloves.current[i]=node}}><Glove side={side} projecting={watchOpen}/></group>)}</group>}
+    {!cameraHeld && <group ref={gloveRig}>
+      {[-1,1].map((side,i)=><group key={side} ref={node=>{gloves.current[i]=node}}><Glove side={side}/></group>)}
+      <group ref={tabletRig} visible={false}>
+        <Plate at={[0,0,0]} size={[.57,.35,.052]} color="#344049" finish="rubber" radius={.024}/>
+        <Plate at={[0,.007,.029]} size={[.515,.285,.017]} color="#182936" finish="paint"/>
+        <Block at={[0,.012,.04]} size={[.472,.242,.006]} color="#82b6c0" glow="#497888"/>
+        <Block at={[0,.147,.029]} size={[.121,.007,.006]} color="#627276"/>
+        <Block at={[.235,-.141,.032]} size={[.023,.008,.008]} color="#96d0ae" glow="#529f73"/>
+      </group>
+    </group>}
     <spotLight ref={flashlight} intensity={lamp ? 95 : 0} color="#dce7ff" distance={19} angle={.43} penumbra={.75} />
     {!room && Array.from({ length: 48 }, (_, index) => <mesh key={index} ref={node => { tracks.current[index] = node }} visible={false}>
       <planeGeometry args={[.15, .27]} />
@@ -316,22 +331,12 @@ export function SurfaceSun() {
   </sprite>
 }
 
-function Glove({ side, projecting }: { side: number; projecting: boolean }) {
+function Glove({ side }: { side: number }) {
   return <group rotation={[.28, side * -.27, side * -.22]}>
     <Plate at={[0,-.045,.037]} size={[.164,.168,.39]} color="#d1d1c2" finish="fabric" radius={.074} />
     <Plate at={[0,-.02,-.074]} size={[.177,.175,.119]} color="#414e50" finish="rubber" radius={.05} />
     <Plate at={[0,0,-.182]} size={[.155,.092,.155]} color="#afb9b5" finish="fabric" radius={.043} />
     <Fittings pieces={Array.from({length:4},(_,i)=>({at:[(i-1.5)*.035,.003,-.256],size:[.03,.054,.071],turn:[.28,0,(i-1.5)*.12],color:'#7f8b8b'}))}/>
     <Plate at={[-side*.084,-.015,-.166]} size={[.055,.065,.12]} turn={[.11,side*.48,0]} color="#9ba9a7" finish="fabric" radius={.027} />
-    {side===-1 && <group position={[0,.083,-.066]}>
-      <Plate at={[0,0,0]} size={[.173,.064,.139]} color="#638a93" finish="alloy" radius={.028} />
-      <Plate at={[0,.033,0]} size={[.116,.016,.083]} color="#244750" />
-      <Block at={[0,.043,0]} size={[.083,.007,.045]} color="#a9f4ed" glow="#7bdedc" />
-      {projecting && <group position={[-.02,.09,0]}>
-        <mesh position={[0,.067,0]}><cylinderGeometry args={[.064,.034,.13,24,1,true]} /><meshBasicMaterial color="#8ff9f2" transparent opacity={.16} depthWrite={false} /></mesh>
-        <mesh rotation={[-Math.PI/2,0,0]} position={[0,.115,0]}><ringGeometry args={[.054,.063,32]}/><meshBasicMaterial color="#9cf9f4" transparent opacity={.72} depthWrite={false}/></mesh>
-      </group>}
-      {[-.062,.062].map(x=><Block key={x} at={[x,.033,0]} size={[.015,.009,.061]} color="#89b8b8" />)}
-    </group>}
   </group>
 }

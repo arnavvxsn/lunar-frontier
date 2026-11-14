@@ -41,7 +41,7 @@ export function RoverHud({ state, driving, driverOccupied, passengers, ownSeat, 
     <div className="rover-gauge"><Gauge size={21}/><strong>{Math.round(Math.abs(state.speed)*3.6)} km/h</strong><span>{health===0?'Motor offline':waiting?`${state.direction>0?'Forward':'Reverse'} in ${Math.max(0,engineDelay(state.direction)-state.warm).toFixed(1)}s`:health<25?'Traction critical':driving?'Driver':'Passenger'}</span></div>
     <div className="rover-health" data-level={health<30?'red':health<68?'yellow':'green'}><label htmlFor="rover-health">Rover health · {health}%</label><meter id="rover-health" min={0} max={100} value={health}>{health}%</meter></div>
     <SeatList driver={driverOccupied} passengers={passengers} ownSeat={ownSeat}/>
-    <div className="rover-actions"><button onClick={onTablet}><Wrench size={15}/> Garage watch</button><button onClick={onExit} disabled={Math.abs(state.speed)>exitSpeed || state.airborne}>Exit rover <ArrowRight size={15}/></button></div>
+    <div className="rover-actions"><button onClick={onTablet}><Wrench size={15}/> Garage tablet</button><button onClick={onExit} disabled={Math.abs(state.speed)>exitSpeed || state.airborne}>Exit rover <ArrowRight size={15}/></button></div>
   </aside>
 }
 

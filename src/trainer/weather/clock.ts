@@ -8,3 +8,5 @@ export const difficulties: Record<Difficulty, { label: string; note: string }> =
 
 export const secondsLeft = (deadline: number) => Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
 export const durationLabel = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
+export const archiveTaskSeconds: Record<Difficulty, number | null> = { training: null, mission: 45, commander: 25 }

@@ -38,7 +38,7 @@ const crewHomes: Position[] = [[-1.35, 0, -.43], [1.08, 0, -1.52], [2.20, 0, .56
 type Props = {
   view: View; cue: Cue | null; replay: number; light: Light; world: WorldState; reduceMotion: boolean
   taskStation: Station | null
-  watchOpen: boolean; guided: boolean
+  tabletRaised: boolean; guided: boolean
   film: Dispatch | null
   rover: MutableRefObject<RoverRuntime>; riding: number | null; driverOccupied: boolean; onRoverUpdate: (state: RoverState) => void; onRoverSound: (name: 'impact' | 'motor', volume?: number) => void
   arrival: boolean; onArrivalEnd: () => void; avionics: boolean
@@ -381,7 +381,7 @@ function TaskBeacon({ station, onSelect }: { station: Station; onSelect: (statio
   </group>
 }
 
-function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, watchOpen, guided, onSelect, onUnavailable, onReady,
+function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, tabletRaised, guided, onSelect, onUnavailable, onReady,
   helmet, room, night, lamp, paused, arrival, onArrivalEnd, film, rover, riding, driverOccupied, onRoverUpdate, onRoverSound, avionics, consoleContent, pilot, onFix, onStep, impacts, incoming }: Props) {
   const shadow = night || light === 'Ridge shadow'
   const storm = light === 'Solar alert'
@@ -439,7 +439,7 @@ function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStatio
     </>
     <group><RoverWorld rover={rover} pilot={pilot} impacts={impacts} paused={paused} reduced={reduceMotion} riding={riding} driverOccupied={driverOccupied} lights={night} onUpdate={onRoverUpdate} onSound={onRoverSound} /></group>
     {arrival ? <ArrivalCamera onEnd={onArrivalEnd} /> : film ? <DispatchCamera key={film.kind + film.title} film={film} reduced={reduceMotion} /> : !helmet ? <Camera view={view} zoom={zoom} reduceMotion={reduceMotion} cue={cue} /> : null}
-    {!arrival && <HelmetScene avionics={avionics} pilot={pilot} room={room} lamp={lamp} paused={paused} cameraHeld={!!film || !helmet} watchOpen={watchOpen} rover={rover} riding={riding} reduceMotion={reduceMotion} onFix={onFix} onStep={onStep} impacts={impacts} />}
+    {!arrival && <HelmetScene avionics={avionics} pilot={pilot} room={room} lamp={lamp} paused={paused} cameraHeld={!!film || !helmet} tabletRaised={tabletRaised} rover={rover} riding={riding} reduceMotion={reduceMotion} onFix={onFix} onStep={onStep} impacts={impacts} />}
   </Canvas>
 }
 

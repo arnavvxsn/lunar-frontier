@@ -11,7 +11,11 @@ import {
 import type { IconId, Mission, Outcome, ScenarioId, Source } from './mission'
 import './trainer.css'
 import OutpostViewer from './outpost/OutpostViewer'
-import WristWatch, { WatchBuddy } from './WristWatch'
+import MissionTablet, { TabletBuddy } from './MissionTablet'
+import HistoryChapter from './history/HistoryChapter'
+import type { WeatherId } from './weather/archive'
+import type { Difficulty } from './weather/clock'
+import type { Observation } from './TitleScreen'
 import TitleScreen from './TitleScreen'
 import { exitSpeed, newRover, parked, repairJobs, roverSeats } from './rover/drive'
 import type { RepairJob, RoverState } from './rover/drive'
@@ -162,17 +166,28 @@ function MissionTrainer() {
   const [returnToArchive, setReturnToArchive] = useState(false)
   const [future, setFuture] = useState(false)
   const [run, setRun] = useState<Mission | null>(null)
+  const [episode, setEpisode] = useState<{ event: WeatherId; difficulty: Difficulty; observation?: Observation } | null>(null)
   const leaveApollo = useCallback(() => {
     setPrologue(false)
     setReturnToArchive(true)
   }, [])
   if (prologue) return <Apollo onBack={leaveApollo} onContinue={leaveApollo} />
+  if (episode) return <HistoryChapter id={episode.event} difficulty={episode.difficulty} observation={episode.observation}
+    onBack={() => { setReturnToArchive(true); setEpisode(null) }}
+    onDrill={difficulty => {
+      setEpisode(null)
+      setFuture(false)
+      setRun(startMission(episode.event, episode.observation, difficulty))
+    }}/>
   if (!run) return <TitleScreen returnToArchive={returnToArchive} onFuture={() => {
     setFuture(true)
     setRun(startMission('first-light'))
   }} chapter={chapter} onSelect={setChapter} onStart={(difficulty, observation) => {
     if (chapter === 'eagle') setPrologue(true)
-    else setRun(startMission(chapter, observation, difficulty))
+    else {
+      const event = scenarios[chapter].event
+      if (event) setEpisode({ event, difficulty, observation })
+    }
   }} />
   return <Game initialMission={run} future={future} onTitle={() => {
     setReturnToArchive(!future)
@@ -280,7 +295,7 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
   const task = future ? onSortie ? job.task : null : !reviewing && !finished && !transmission ? tasks[shift.id] : null
   const taskDone = !future && mission.tasks.includes(shift.id)
   const radarAlert = mission.radar && task ? alertAt(mission.log.length, mission.radar.seed) : null
-  const objectiveText = future ? onSortie ? atSite ? 'Use the field terminal' : riding !== null ? job.title : 'Head to the rover' : 'Open watch for crew checks'
+  const objectiveText = future ? onSortie ? atSite ? 'Use the field terminal' : riding !== null ? job.title : 'Head to the rover' : 'Open tablet for crew checks'
     : deadline !== null ? 'Get the crew to shelter' : undefined
   const futureWorld = future ? {
     ...mission,
@@ -300,7 +315,7 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
   }, [mission, reviewing, transmission, recap, tabletOpen])
 
   useEffect(() => {
-    function openTablet(event: KeyboardEvent) {
+    function toggleTablet(event: KeyboardEvent) {
       if (arrival || film || dayRecap || event.defaultPrevented || event.code !== 'KeyT' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable]')) return
@@ -311,8 +326,8 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
       if (reviewing) setRecap('open')
       else setTabletOpen(!tabletOpen)
     }
-    window.addEventListener('keydown', openTablet)
-    return () => window.removeEventListener('keydown', openTablet)
+    window.addEventListener('keydown', toggleTablet)
+    return () => window.removeEventListener('keydown', toggleTablet)
   }, [arrival, film, dayRecap, reviewing, tabletOpen, play])
 
   useEffect(() => {
@@ -503,17 +518,17 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
       setTabletOpen(false)
       play('radio')
       setFilm({ kind: 'warning', station: 'radio', kicker: 'Mission Control · incoming alert', title: historical?.title ?? 'Solar storm warning',
-        message: (historical?.history ? historical.history + ' ' : '') + `You have ${warning} seconds to get the crew somewhere safe. Choose a crew order on your watch.` })
+        message: (historical?.history ? historical.history + ' ' : '') + `You have ${warning} seconds to get the crew somewhere safe. Choose a crew order on your tablet.` })
     }
   }
 
-  function lowerWatch() {
+  function lowerTablet() {
     setTabletOpen(false)
   }
 
   function rideToSite() {
     if (!onSortie || atSite || film || !canRideWithCrew || rover.current.rig.airborne || Math.abs(rover.current.rig.speed) > exitSpeed) return
-    lowerWatch()
+    lowerTablet()
     updateRiding(null)
     play('motor')
     setFilm({ kind: 'ride', station: job.task.station, kicker: 'Rover ride · crew driving',
@@ -526,17 +541,17 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
   }
 
   return <>
-    {!arrival && !film && <button type="button" className="skip-link" onClick={() => setTabletOpen(true)}>Open wrist watch</button>}
+    {!arrival && !film && <button type="button" className="skip-link" onClick={() => setTabletOpen(true)}>Open tablet</button>}
     <main className="game-screen" aria-label="Lunar Frontier">
           <OutpostViewer key={viewerVersion} mission={futureWorld} arrival={arrival} onArrivalEnd={finishArrival} film={film} deadline={deadline} onFilmEnd={finishFilm} light={displayLight} arrivalTitle={future ? 'Future Base · Day 1' : scenario.title} drop={drop} outcome={reviewing ? latest ?? null : null}
             flight={transmission} viewerRef={viewerRef} incoming={incoming} replay={replay} task={task} taskDone={taskDone} paused={tabletOpen || taskOpen || impactOpen || dayRecap || recap === 'open'}
             audioOn={audioOn} playSound={play} onAudio={() => { if (!audioOn) play('accept', 1, true); setAudioOn(!audioOn) }}
-            watchOpen={tabletOpen && !taskOpen && !impactOpen} guided={onSortie} roverWaypoint={onSortie && !atSite && riding === null} objectiveText={objectiveText} onLanderReady={() => setMission(previous => ({ ...previous, landerReady: true }))}
+            tabletRaised={tabletOpen && !taskOpen && !impactOpen} guided={onSortie} roverWaypoint={onSortie && !atSite && riding === null} objectiveText={objectiveText} onLanderReady={() => setMission(previous => ({ ...previous, landerReady: true }))}
             onStation={onStation} rover={rover} riding={riding} setRiding={updateRiding} roverStatus={roverStatus} crewPassengers={[...passengers,...onlineSeats]} driverOccupied={riding===0 || remoteDriver} onRoverUpdate={onRoverUpdate}
             onReplay={() => setReplay(value => value + 1)}
             onBriefing={() => { if (film) return; if (reviewing) setRecap('open'); else { play('tablet'); setPanel(null); setTabletOpen(true) } }} onSceneState={setSceneState} />
 
-          <WristWatch key={mission.scenario} context={future ? `Future Base · Day ${day.index + 1} of ${fieldDays.length}` : scenario.title}
+          <MissionTablet key={mission.scenario} context={future ? `Future Base · Day ${day.index + 1} of ${fieldDays.length}` : scenario.title}
             open={tabletOpen} urgent={deadline !== null}
             detail={panel && { title: panel === 'work' && workStation ? workStation === 'rover' ? 'Rover garage' : stations[workStation].title : panelTitles[panel], content: <>
         {panel === 'work' && <div className="station-work">
@@ -558,7 +573,7 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
               {riding === null && accessStation !== 'rover' && <p>Approach the rover and press E to board.</p>}
               {riding !== null && <p>Hold forward for two seconds to get moving. Coast to a stop before you exit.</p>}
             </article>
-            <details className="watch-extra"><summary>Seats, crew link and repairs</summary>
+            <details className="tablet-extra"><summary>Seats, crew link and repairs</summary>
               <CrewConnection link={link}/>
               <GarageWork status={roverStatus} riding={riding} passengers={[...passengers,...onlineSeats]} repaired={repaired} repair={repair} setRepair={setRepair} board={board} togglePassenger={togglePassenger} restore={restore} near={accessStation === 'rover'}/>
             </details>
@@ -574,7 +589,7 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
             <li><strong>Pick one action.</strong> The numbers show what you gain or lose, including power and air used that shift.</li>
             <li><strong>Confirm and see what happened.</strong> Each choice carries over into the next shift.</li>
           </ol>}
-          <p>Move with WASD or the arrow keys and drag to look around. Open your wrist watch with T, or press E near a station to interact. Ask the crew for a hint or board the lander to check its backup power. Use the headset button to turn on sound.</p>
+          <p>Move with WASD or the arrow keys and drag to look around. Open your tablet with T, or press E near a station to interact. Ask the crew for a hint or board the lander to check its backup power. Use the headset button to turn on sound.</p>
           {!future && <p>Crew safety measures how much risk the crew can still take. Shielding can soften a solar storm’s impact.</p>}
         </>}
         {panel === 'field' && <>
@@ -619,12 +634,12 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
               <button onClick={() => openPanel('science')}><BookOpen size={22} /><strong>NASA science</strong><span>Learn how the outpost works</span></button>
               <button onClick={() => openPanel('help')}><CircleHelp size={22} /><strong>How to play</strong><span>Controls and goals</span></button>
               <button onClick={onTitle}><Moon size={22} /><strong>{future ? 'Main menu' : 'Past Events menu'}</strong><span>End this run</span></button>
-            </div>} onClose={lowerWatch}>
+            </div>} onClose={lowerTablet}>
           {future ? <>
             {!dayRecap && <FutureGoal day={day} atSite={atSite} fallback={sceneState === 'unavailable'} canRide={canRideWithCrew} roverBroken={roverStatus.health === 0}
               onCheck={check => { play('switch'); updateDay({ type: 'check', check }) }}
-              onLeave={() => { play('accept'); updateDay({ type: 'leave' }) }} onRide={rideToSite} onLower={lowerWatch} onTerminal={() => setTaskOpen(true)}/>}
-            {!dayRecap && <WatchBuddy hint={day.phase === 'prep' ? 'Tap each crew check. When all three are ready, you can head out.'
+              onLeave={() => { play('accept'); updateDay({ type: 'leave' }) }} onRide={rideToSite} onLower={lowerTablet} onTerminal={() => setTaskOpen(true)}/>}
+            {!dayRecap && <TabletBuddy hint={day.phase === 'prep' ? 'Tap each crew check. When all three are ready, you can head out.'
               : atSite ? 'Follow the amber marks. Walk up to the machine and press E or tap Interact.'
                 : roverStatus.health === 0 ? 'The rover needs a repair. Follow the amber marks to it and open the garage.'
                   : 'New here? Ride with the crew. If you drive, the amber trail leads the way.'}/>}
@@ -715,14 +730,14 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
                   : 'Choose an action, then confirm it.'}</span>
                 <button className="primary-button" disabled={!selected} onClick={() => confirmChoice(selected, Date.now(), performance.now())}>Confirm choice <ArrowRight size={17} aria-hidden="true" /></button>
               </div>
-              {deadline === null && <details className="watch-extra"><summary>{shift.id === 'storm' ? 'Real event and mission notes' : 'Optional station task and hint'}</summary>
-                <WatchBuddy hint={crewHints[shift.id].line}/>
+              {deadline === null && <details className="tablet-extra"><summary>{shift.id === 'storm' ? 'Real event and mission notes' : 'Optional station task and hint'}</summary>
+                <TabletBuddy hint={crewHints[shift.id].line}/>
                 {shift.id === 'storm' && <p>{historical?.history ?? displayShift.lesson} <SourceLink source={stormSource}/></p>}
                 {task && <button className="secondary-button" onClick={() => onStation(task.station)}>{taskDone ? 'Review station task' : `Do optional task · save ${TASK_POWER_SAVINGS} power`}</button>}
               </details>}
             </div>}
           </section>}
-          </WristWatch>
+          </MissionTablet>
     </main>
 
     {reviewing && latest && <ShiftRecap mission={mission} outcome={latest} source={latest.shift === 'storm' ? stormSource : undefined} open={recap === 'open'} onReplay={() => {
