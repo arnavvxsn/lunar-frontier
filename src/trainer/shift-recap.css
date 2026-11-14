@@ -1,0 +1,291 @@
+body:has(.shift-recap[open]) {
+  overflow: hidden;
+}
+
+.shift-recap {
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  color: #f8f9ff;
+  background: #111526;
+  box-shadow: none;
+  overscroll-behavior: contain;
+}
+
+.shift-recap[open] {
+  animation: recap-appear 280ms ease-out both;
+}
+
+.shift-recap::backdrop {
+  background: #111526;
+}
+
+.recap-shell {
+  width: min(100% - 72px, 1180px);
+  min-height: 100%;
+  margin: auto;
+  padding: 22px 0 30px;
+  display: flex;
+  flex-direction: column;
+  background: none;
+}
+
+.shift-recap::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 58% 23%, #373861ce, transparent 67%), linear-gradient(180deg, #10152acb 0%, #111526ee 65%, #111526 90%),
+    url("/mission/shackleton-outpost.jpg") center 46% / cover no-repeat;
+}
+
+.recap-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  color: #d2d6ed;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 10px 0 18px;
+  border-bottom: 1px solid #aeb9f12e;
+}
+
+.recap-progress {
+  display: flex;
+  list-style: none;
+  gap: 6px;
+  width: min(25vw, 185px);
+}
+
+.recap-progress li {
+  flex: 1;
+  height: 3px;
+  border-radius: 2px;
+  background: #acc0f543;
+}
+
+.recap-progress .done {
+  background: #c2c1fa;
+}
+
+.recap-progress li[aria-current="step"] {
+  box-shadow: 0 0 9px #c0c1ff93;
+}
+
+.recap-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.recap-body {
+  width: min(100%, 670px);
+  margin: auto;
+  padding-block: 32px 8px;
+}
+
+.recap-symbol {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid #c7c3ff70;
+  border-radius: 12px;
+  background: #7165ca42;
+  color: #eceaff;
+  margin-bottom: 15px;
+  animation: recap-symbol 570ms cubic-bezier(.16,1,.3,1) both;
+}
+
+.recap-symbol.recalled {
+  background: #884b574f;
+  color: #ffbec6;
+  border-color: #e9a3ad75;
+}
+
+.recap-kicker {
+  color: #c6c7fa;
+  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .13em;
+}
+
+.recap-body h2 {
+  margin: 4px 0 7px;
+  font: 400 clamp(59px, 10vw, 112px)/.96 var(--serif);
+  letter-spacing: -.025em;
+}
+
+.recap-body h2:focus {
+  outline: none;
+}
+
+.recap-body h3 {
+  font-size: clamp(16px, 3vw, 22px);
+  font-weight: 700;
+}
+
+.recap-outcome {
+  max-width: 64ch;
+  color: #d5d9eb;
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 5px 0 20px;
+}
+
+.recap-meters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.recap-meter {
+  --gauge: #c3b6ff;
+  padding: 12px 13px;
+  border-radius: 8px;
+  border: 1px solid #bac3fb35;
+  background: #292e49;
+}
+
+.recap-oxygen { --gauge: #9fdbff; }
+.recap-safety { --gauge: #a8ebcc; }
+
+.recap-meter-name {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--gauge);
+}
+
+.recap-value {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-top: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recap-value strong {
+  font-size: clamp(22px, 3.5vw, 31px);
+  line-height: 1.25;
+}
+
+.recap-value span, .recap-change {
+  color: #c9cee5;
+  font-size: 11px;
+}
+
+.recap-track {
+  height: 4px;
+  margin: 5px 0 2px;
+  border-radius: 3px;
+  background: #abb8ee38;
+  overflow: hidden;
+}
+
+.recap-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--gauge);
+  transform-origin: left;
+  animation: recap-meter 660ms cubic-bezier(.16,1,.3,1) both;
+}
+
+.recap-change.lower { color: #ffd3b9; }
+.recap-change.higher { color: #b1f1d3; }
+
+.recap-detail {
+  margin-top: 15px;
+  display: grid;
+  gap: 8px;
+  padding: 12px 1px;
+  border-block: 1px solid #bac3fb35;
+}
+
+.recap-detail > div {
+  display: flex;
+  gap: 8px;
+  align-items: start;
+  color: #c2c8ff;
+}
+
+.recap-detail svg { flex: none; }
+.recap-detail p { font-size: 13px; color: #d8dcf0; }
+.recap-detail strong { color: #f2f4ff; font-weight: 700; }
+.recap-detail span { display: block; margin-top: 1px; }
+.recap-detail a { display: inline-flex; align-items: center; gap: 4px; color: #d6d7ff; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.recap-footer, .recap-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.recap-footer {
+  margin-top: 18px;
+}
+
+.recap-next span {
+  font-size: 12px;
+  color: #c9cce5;
+}
+
+.recap-footer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 6px;
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shift-recap button:focus-visible, .shift-recap a:focus-visible { outline-color: #d2d3ff; }
+.recap-replay { color: #e8e9ff; border: 1px solid #bcc6f34d; }
+.recap-replay:hover { background: #414661; }
+.recap-continue { background: #e1e2ff; color: #252751; }
+.recap-continue:hover { background: #f9f9ff; }
+
+@keyframes recap-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes recap-symbol {
+  from { opacity: .2; transform: translateY(8px) scale(.88); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes recap-meter {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+@media (max-width: 600px) {
+  .recap-shell { width: calc(100% - 32px); padding-top: 14px; }
+  .recap-header { font-size: 10px; gap: 8px; padding-bottom: 13px; }
+  .recap-progress { width: 17vw; gap: 4px; }
+  .recap-body { padding-top: 23px; }
+  .recap-meters { gap: 6px; }
+  .recap-meter { padding: 8px; }
+  .recap-meter-name { font-size: 11px; gap: 4px; }
+  .recap-meter-name svg { width: 13px; }
+  .recap-outcome { font-size: 14px; }
+  .recap-footer { align-items: end; gap: 6px; }
+  .recap-next { flex-direction: column; align-items: end; gap: 4px; }
+}

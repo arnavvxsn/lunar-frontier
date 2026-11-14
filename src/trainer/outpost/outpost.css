@@ -1,0 +1,180 @@
+.outpost-viewer {
+  min-width: 0;
+  scroll-margin-top: 12px;
+}
+
+.outpost-viewer:focus {
+  outline: none;
+}
+
+.outpost-viewer.exploring {
+  background: var(--white);
+  border-radius: 11px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.outpost-viewer.exploring .outpost {
+  height: clamp(315px, 35vw, 459px);
+  border-radius: 11px 11px 0 0;
+}
+
+.outpost-viewer.exploring .outpost::after {
+  z-index: 1;
+  background: linear-gradient(0deg, #101421dd, transparent 26%);
+}
+
+.outpost-viewer.exploring figcaption, .outpost-viewer.exploring .outpost-light {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.outpost-stage {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+}
+
+.outpost-stage:active {
+  cursor: grabbing;
+}
+
+.outpost-loading {
+  position: absolute;
+  display: block;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 8px 12px;
+  background: #1b2339;
+  border-radius: 5px;
+  color: #fff;
+  white-space: nowrap;
+  font-size: 13px;
+}
+
+.outpost-mode {
+  position: absolute;
+  top: 19px;
+  right: 20px;
+  z-index: 2;
+}
+
+.outpost-mode button, .outpost-camera button {
+  min-height: 38px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #9eaed080;
+  border-radius: 6px;
+  background: #1b2339;
+  color: #fbfbff;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.outpost-mode button:hover, .outpost-camera button:hover {
+  background: #38466c;
+}
+
+.outpost-mode button:focus-visible, .outpost-camera button:focus-visible {
+  outline-color: #e0e4ff;
+}
+
+.outpost-camera {
+  display: grid;
+  gap: 5px;
+  position: absolute;
+  right: 20px;
+  bottom: 17px;
+  z-index: 2;
+}
+
+.outpost-camera button {
+  width: 38px;
+  padding: 0;
+}
+
+.outpost-tools {
+  padding: 11px 14px 8px;
+}
+
+.outpost-stations {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.outpost-stations button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 8px;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.outpost-stations button:hover {
+  background: #f4f4fa;
+  color: var(--indigo-dark);
+}
+
+.outpost-stations button[aria-pressed="true"] {
+  background: var(--indigo-tint);
+  border-color: #d8d9f0;
+  color: var(--indigo-dark);
+}
+
+.outpost-description {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 40px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.outpost-stations + .outpost-description {
+  border-top: 1px solid var(--line);
+  margin-top: 7px;
+  padding-top: 5px;
+}
+
+.outpost-readout {
+  display: inline-block;
+  margin-top: 3px;
+  color: var(--indigo);
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.outpost-action-tools {
+  display: flex;
+  gap: 5px;
+}
+
+.outpost-action-tools .text-button {
+  min-height: 36px;
+}
+
+@media (max-width: 780px) {
+  .outpost-viewer { grid-row: 1; }
+  .outpost-mode { right: 13px; top: 13px; }
+  .outpost-camera { right: 13px; bottom: 12px; }
+  .outpost-tools { padding-inline: 10px; }
+  .outpost-description { flex-wrap: wrap; gap: 1px; }
+}
+
+@media (max-width: 530px) {
+  .outpost-viewer.exploring .outpost { height: 255px; }
+  .outpost-viewer.exploring figcaption strong { font-size: 32px; }
+  .outpost-stations button { min-height: 42px; padding-inline: 6px; }
+  .outpost-camera button { width: 40px; min-height: 40px; }
+}

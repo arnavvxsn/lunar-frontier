@@ -1,77 +1,47 @@
 @import "tailwindcss";
-@import './styles/design-tokens.css';
 
-/* ===================================================================
-   LUNAR FRONTIER 2.0 — Tailwind v4 Theme Extension
-   Custom CSS variables + glass component classes from design-tokens.css
-   are loaded above. Tailwind v4 handles ALL utility classes natively.
-   =================================================================== */
-
-/* Custom animation keyframes for glass panel entrances */
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+@font-face {
+  font-family: "DM Sans";
+  src: url("/mission/fonts/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
 }
 
-@keyframes slide-in-from-left {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/mission/fonts/instrument-serif.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
 }
 
-@keyframes slide-in-from-right {
-  from { transform: translateX(2rem); opacity: 0; }
-  to { transform: translateX(0); opacity: 1; }
+:root {
+  font-family: "DM Sans", Arial, sans-serif;
+  color: #202436;
+  background: #f7f7f3;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 8px rgba(42, 100, 150, 0.3); }
-  50% { box-shadow: 0 0 16px rgba(42, 100, 150, 0.6); }
+button, a {
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Composite animation utility classes */
-.animate-in {
-  animation-fill-mode: both;
-  animation-duration: 300ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+button {
+  cursor: pointer;
 }
 
-.fade-in {
-  animation-name: fade-in;
+button:disabled {
+  cursor: default;
 }
 
-.slide-in-from-left {
-  animation-name: slide-in-from-left;
+:focus-visible {
+  outline: 2px solid #474cae;
+  outline-offset: 4px;
 }
 
-.slide-in-from-right-4 {
-  animation-name: slide-in-from-right;
-}
-
-/* Combined animation classes */
-.animate-in.fade-in.slide-in-from-left {
-  animation-name: fade-in, slide-in-from-left;
-}
-
-/* Duration modifiers */
-.animate-in.duration-200 {
-  animation-duration: 200ms;
-}
-
-.animate-in.duration-300 {
-  animation-duration: 300ms;
-}
-
-/* Editorial heading typography */
-.editorial-heading {
-  font-family: var(--font-serif);
-  letter-spacing: -0.015em;
-}
-
-/* Custom scale utilities - Tailwind v4 automatically supports variants like active:scale-98 */
-@utility scale-98 {
-  transform: scale(0.98);
-}
-
-@utility scale-125 {
-  transform: scale(1.25);
+:focus:not(:focus-visible) {
+  outline: none;
 }
