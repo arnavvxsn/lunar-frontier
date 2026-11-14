@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowLeft, BatteryCharging, ClipboardList, Grid2X2, Radio, Rocket, Shield, Tablet as TabletIcon, Wind, X } from 'lucide-react'
+import { ArrowLeft, BatteryCharging, ClipboardList, Grid2X2, Radio, Rocket, Shield, Watch, Wind, X } from 'lucide-react'
 import { scenarios } from './mission'
 import type { Mission } from './mission'
-import './tablet.css'
+import './watch.css'
 
 const screens = [
   { id: 'briefing', label: 'Briefing', icon: Radio },
@@ -12,10 +12,10 @@ const screens = [
   { id: 'apps', label: 'Tools', icon: Grid2X2 },
 ] as const
 
-export default function Tablet({ mission, open, onClose, status, plan, apps, detail, onBack, children }: {
-  mission: Mission; open: boolean; onClose: () => void
+export default function WristWatch({ operation, hint, mission, open, onClose, status, plan, apps, detail, onBack, onTasks, children }: {
+  operation?: string; hint: string; mission: Mission; open: boolean; onClose: () => void
   detail: { title: string; content: ReactNode } | null; onBack: () => void
-  status: ReactNode; plan: ReactNode; apps: ReactNode; children: ReactNode
+  onTasks: () => void; status: ReactNode; plan: ReactNode; apps: ReactNode; children: ReactNode
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
@@ -36,27 +36,32 @@ export default function Tablet({ mission, open, onClose, status, plan, apps, det
 
   useEffect(() => { content.current?.scrollTo(0, 0) }, [screen, detail?.title])
 
-  return <dialog className="mission-tablet" ref={dialog} aria-labelledby="tablet-title" onCancel={event => {
+  return <dialog className="mission-tablet wrist-watch" ref={dialog} aria-labelledby="tablet-title" onCancel={event => {
     event.preventDefault()
     onClose()
   }}>
     <div className="tablet-device">
       <header className="tablet-toolbar">
-        <div className="tablet-title"><span><TabletIcon size={21} aria-hidden="true" /></span><h2 id="tablet-title" ref={title} tabIndex={-1}>Mission tablet</h2></div>
+        <div className="tablet-title"><span><Watch size={21} aria-hidden="true" /></span><h2 id="tablet-title" ref={title} tabIndex={-1}>Wrist watch</h2></div>
         <div className="tablet-telemetry" aria-label="Outpost resources">
           <span><BatteryCharging size={15} aria-hidden="true" /><strong>{mission.resources.power}</strong> power</span>
           <span><Wind size={15} aria-hidden="true" /><strong>{mission.resources.oxygen}</strong> air</span>
           <span><Radio size={15} aria-hidden="true" /><strong>{mission.samples}</strong> samples</span>
         </div>
-        <button className="tablet-close" type="button" aria-label="Lower tablet" onClick={onClose}><X size={21} aria-hidden="true" /><kbd>Esc</kbd></button>
+        <button className="tablet-close" type="button" aria-label="Lower watch" onClick={onClose}><X size={21} aria-hidden="true" /><kbd>Esc</kbd></button>
       </header>
       <div className="tablet-layout">
-        <nav className="tablet-navigation" aria-label="Tablet apps">
-          <div className="tablet-mission"><Rocket size={16} aria-hidden="true" /><div><strong>{scenario.title}</strong><span>Shift {shift} / {scenario.order.length}</span></div></div>
+        <nav className="tablet-navigation" aria-label="Watch apps">
+          <div className="tablet-mission"><Rocket size={16} aria-hidden="true" /><div><strong>{operation ?? scenario.title}</strong><span>{operation ? 'Current operation' : `Shift ${shift} / ${scenario.order.length}`}</span></div></div>
+          <button type="button" onClick={onTasks}><ClipboardList size={18} aria-hidden="true"/><span>Station tasks</span></button>
           {screens.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-current={!detail && screen === id ? 'page' : undefined}
             onClick={() => { setScreen(id); onBack() }}><Icon size={18} aria-hidden="true" /><span>{label}</span></button>)}
         </nav>
         <div className="tablet-screen" ref={content}>
+          <aside className="watch-buddy" aria-label="Buddy guidance">
+            <span aria-hidden="true" className="buddy-avatar"><i /><i /></span>
+            <div><strong>Buddy</strong><p>{hint}</p></div>
+          </aside>
           {detail ? <section className="tablet-detail">
             <button type="button" className="text-button" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" /> Back to {active.label}</button>
             <h3>{detail.title}</h3>
@@ -67,7 +72,7 @@ export default function Tablet({ mission, open, onClose, status, plan, apps, det
           </>}
         </div>
       </div>
-      <div className="tablet-home-bar" aria-hidden="true" />
+      <div className="watch-calibration" aria-hidden="true"><i /><i /><i /></div>
     </div>
   </dialog>
 }

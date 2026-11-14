@@ -1,6 +1,8 @@
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { MathUtils, Vector3 } from 'three'
+import { stations, stationHeight } from './views'
+import type { Dispatch } from './Dispatch'
 import { HELMET_EYE_HEIGHT, spawn, spawnPitch, terrainHeight } from './helmet'
 
 const seconds = 5.75
@@ -21,6 +23,25 @@ export function ArrivalCamera({ onEnd }: { onEnd: () => void }) {
     camera.lookAt(nearLook.x * focus, .8 * (1 - focus) + nearLook.y * focus, nearLook.z * focus)
     if (t >= 1) onEnd()
     else invalidate()
+  })
+  return null
+}
+
+export function DispatchCamera({ film, reduced }: { film: Dispatch; reduced: boolean }) {
+  const elapsed = useRef(0)
+  const [x, , z] = stations[film.station].position
+  const height = film.station === 'crew' ? 1.05 : stationHeight[film.station] * (film.station === 'radio' ? 2.25 : .95)
+  useFrame(({ camera, invalidate }, delta) => {
+    elapsed.current += Math.min(delta, .075)
+    const t = reduced ? .23 : MathUtils.clamp(elapsed.current / 6.5, 0, 1)
+    const overview = film.kind === 'warning' && t < .51
+    const wide = overview || film.kind === 'storm' && t < .35
+    const bearing = film.kind === 'storm' ? -.85 : film.kind === 'warning' ? -.4 : .62
+    const angle = bearing + t * .95 + (wide ? -.38 : .16)
+    const radius = MathUtils.lerp(wide ? 17 : 8.8, wide ? 13 : 6.5, t)
+    camera.position.set(x + Math.sin(angle) * radius, height + (wide ? 9 : 3.3) - t * 1.15, z + Math.cos(angle) * radius)
+    camera.lookAt(x, height, z)
+    if (!reduced && t < 1) invalidate()
   })
   return null
 }

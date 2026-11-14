@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import type { Group } from 'three'
 import { Cable, Display, Fittings, Hatch, Plant } from './hardware'
-import { Block, Decal, Plate, Tube } from './models'
+import { Block, Decal, MissionBadge, Plate, Tube } from './models'
 import type { Room } from './helmet'
 
 const wall = '#abb1a7'
@@ -20,6 +20,12 @@ export function CabinShell({ room, accent }: { room: Room; accent: string }) {
     <Plate at={[0, 2.97, 0]} size={[5.9, .15, 6.2]} color="#596362" />
     <Plate at={[0, 1.45, front]} size={[5.8, 2.95, .16]} color="#797e73" />
     <Plate at={[0, 1.45, rear]} size={[5.8, 2.95, .16]} color="#858b81" />
+    {room==='habitat' && [-1.45,1.45].map(x=><group key={x} position={[x,2.17,rear-.115]} rotation={[0,Math.PI,0]}>
+      <Plate at={[0,0,0]} size={[.75,.49,.12]} color="#5c747a" finish="alloy" radius={.045}/>
+      <Plate at={[0,0,.068]} size={[.62,.36,.03]} color="#0a1b24" radius={.029} />
+      <Block at={[0,-.104,.09]} size={[.56,.045,.009]} color="#a2a7a2" />
+      <Block at={[.05,-.13,.1]} size={[.53,.026,.011]} color="#566068" />
+    </group>)}
     <Plate at={[0, 1.28, rear - .13]} size={[1.68, 2.52, .2]} color="#536561" radius={.098} />
     <Plate at={[0, 1.19, rear - .24]} size={[1.39, 2.24, .12]} color="#778779" radius={.085} />
     <Plate at={[0, .069, rear - .33]} size={[1.52, .067, .41]} color="#b19a6a" finish="alloy" />
@@ -29,6 +35,7 @@ export function CabinShell({ room, accent }: { room: Room; accent: string }) {
       <Tube at={[0, .08, .044]} radius={.095} length={.065} color="#899a90" turn={[Math.PI / 2, 0, 0]} />
       <Fittings color="#adbaaa" pieces={[.45, -.45].map(x => ({ at: [x * .28, .08, .045], size: [.2, .051, .066] }))} />
     </group>
+    <MissionBadge at={[.58,2.51,rear-.29]} turn={[0,Math.PI,0]} size={.33} />
     <Block at={[0, 2.67, rear - .16]} size={[1.37, .051, .079]} color={led} glow={led} />
     {[-1, 1].map(side => <group key={side}>
       <Plate at={[side * 2.94, 1.46, 0]} size={[.17, 2.93, 6.12]} color={wall} />
@@ -95,6 +102,11 @@ function HabitatEquipment() {
 
 function Hydroponics() {
   return <>
+    {[-1,1].map(x=><group key={x} position={[x*1.93,1.93,-2.97]}>
+      <Plate at={[0,0,0]} size={[.86,.59,.12]} color="#75959a" radius={.053} finish="alloy" />
+      <Plate at={[0,0,.068]} size={[.73,.46,.04]} color="#10242f" radius={.03} />
+      <Block at={[0,-.137,.093]} size={[.65,.055,.013]} color="#7b8585" />
+    </group>)}
     <Plate at={[0, 1.51, -2.9]} size={[2.52, 1.5, .22]} color="#425944" />
     <Display at={[-.5, 1.65, -2.779]} size={[1.12, .7]} label="NUTRIENT LOOP" value="RECIRCULATE" tint="#cfe79a" mode="grid" />
     <Display at={[.56, 1.65, -2.779]} size={[.83, .7]} label="GROW LIGHTS" value="SEED TO LEAF" tint="#e4aff2" />

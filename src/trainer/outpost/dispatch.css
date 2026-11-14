@@ -1,0 +1,20 @@
+.mission-dispatch { position:absolute; z-index:13; inset:0; display:flex; align-items:flex-end; justify-content:space-between; gap:12px; padding:clamp(14px,4vw,58px); color:#edf4f4; background:linear-gradient(#05090e9c,transparent 17%,transparent 49%,#081019dc 86%,#050a14); }
+.dispatch-copy { max-width:64ch; }
+.dispatch-copy p { display:flex; align-items:center; gap:7px; color:#a5d3dc; letter-spacing:.12em; font-size:12px; font-weight:700; text-transform:uppercase; }
+.dispatch-copy h2 { color:#f0f6f1; font:400 clamp(29px,6vw,75px)/.98 var(--serif); margin:7px 0 10px; }
+.dispatch-copy div { color:#e0e9e8; font-size:clamp(13px,1.9vw,17px); line-height:1.4; }
+.dispatch-warning .dispatch-copy p,.dispatch-storm .dispatch-copy p { color:#ffd3a0; }
+.dispatch-loss .dispatch-copy p,.dispatch-loss .dispatch-copy h2 { color:#ffc4af; }
+.mission-dispatch button,.storm-clock button { display:flex; align-items:center; justify-content:center; gap:6px; border:1px solid #809c9c; border-radius:5px; color:#e8f5f4; background:#15282bed; padding:8px 11px; font-size:12px; font-weight:700; white-space:nowrap; }
+.mission-dispatch button:hover,.storm-clock button:hover { background:#34494a; }
+.mission-dispatch button:focus-visible,.storm-clock button:focus-visible { outline:2px solid #ffd69d; outline-offset:3px; }
+.storm-clock { position:absolute; z-index:5; top:94px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:9px; width:max-content; padding:6px 9px; border:1px solid #b38b61; border-radius:5px; color:#ffc990; background:#2d211aef; }
+.storm-clock span,.storm-clock strong { display:block; font-variant-numeric:tabular-nums; }
+.storm-clock span { font-size:10px; text-transform:uppercase; letter-spacing:.07em; }
+.storm-clock strong { font-size:19px; line-height:1; }
+.storm-clock button { padding:4px 7px; min-height:29px; }
+.storm-clock.urgent { border-color:#fba38e; color:#ffc1af; background:#482523f5; }
+.weather-note .tablet-storm-time { display:flex; gap:5px 12px; flex-wrap:wrap; align-items:baseline; margin-block:5px; font-size:13px; font-variant-numeric:tabular-nums; color:#652c19; }
+.weather-note .tablet-storm-time strong { display:inline; color:inherit; margin:0; }
+@media(max-width:610px) { .mission-dispatch { flex-direction:column; justify-content:flex-end; align-items:flex-start; padding-bottom:26px; } .storm-clock { top:104px; } }
+.mission-dispatch::before { content:''; position:absolute; inset:0 0 auto; height:clamp(10px,3vh,28px); background:#050a13; pointer-events:none; }

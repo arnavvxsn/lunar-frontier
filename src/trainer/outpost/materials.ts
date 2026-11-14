@@ -1,4 +1,4 @@
-import { CanvasTexture, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
+import { CanvasTexture, ClampToEdgeWrapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 
 export function random(seed: number) {
   return () => {
@@ -14,7 +14,7 @@ function canvasTexture(size: number, paint: (ctx: CanvasRenderingContext2D) => v
   if (ctx) paint(ctx)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = color ? SRGBColorSpace : NoColorSpace
-  texture.anisotropy = 4
+  texture.anisotropy = 12
   texture.wrapS = texture.wrapT = RepeatWrapping
   return texture
 }
@@ -85,7 +85,8 @@ export function screenMap(label: string, value: string, tint: string, mode: 'tel
   const key = [label, value, tint, mode].join('/')
   const saved = screens.get(key)
   if (saved) return saved
-  const texture = canvasTexture(256, ctx => {
+  const texture = canvasTexture(512, ctx => {
+    ctx.scale(2, 2)
     const wash = ctx.createLinearGradient(0, 0, 0, 256)
     wash.addColorStop(0, '#182c36'); wash.addColorStop(1, '#061419'); ctx.fillStyle = wash; ctx.fillRect(0, 0, 256, 256)
     ctx.strokeStyle = '#3e6572'; ctx.lineWidth = 2; ctx.strokeRect(8, 11, 240, 232)
@@ -110,6 +111,7 @@ export function screenMap(label: string, value: string, tint: string, mode: 'tel
     }
     ctx.font = '12px monospace'; ctx.fillText('SHACKLETON SYSTEMS  •  01', 20, 231)
   })
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping
   screens.set(key, texture)
   return texture
 }

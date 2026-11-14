@@ -5,18 +5,27 @@ import type { MutableRefObject, ReactNode } from 'react'
 import type { OrbitControls as OrbitController } from 'three-stdlib'
 import { Color, DodecahedronGeometry, Group, IcosahedronGeometry, MathUtils, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
 import type { InstancedMesh } from 'three'
-import { random, regolithMaps } from './materials'
+import { poseCrew, startWalk, walkTo } from './crewMotion'
+import { InteriorCrew } from './InteriorCrew'
+import { Guidance } from './Guidance'
+import { cabinScale } from './roomLayout'
+import { regolithMaps } from './materials'
 import {
-  Astronaut, Block, Connections, Greenhouse, Habitat, Lab, Lander, Oxygen, Platform, RadioMast, Ring, Rover, Shelter, Solar, StationModel, SurfaceEquipment,
+  Astronaut, Block, Connections, Greenhouse, Habitat, Lab, Lander, Oxygen, Platform, RadioMast, Ring, Shelter, Solar, StationModel, SurfaceEquipment,
 } from './models'
 import { stationHeight, stations } from './views'
 import { Earth, HelmetScene, Interior, SurfaceSun } from './HelmetScene'
-import { craterDepthAt, sunPosition, terrainHeight } from './helmet'
+import { craterDepthAt, naturalCraters, sunPosition, terrainHeight } from './helmet'
 import type { Pilot, Room, SuitFix } from './helmet'
 import { ImpactFlight, ImpactMark } from '../impact/ImpactScene'
 import type { Playback } from '../impact/ImpactScene'
 import type { Impact } from '../impact/physics'
-import { ArrivalCamera } from './Arrival'
+import type { Dispatch } from './Dispatch'
+import { ArrivalCamera, DispatchCamera } from './Arrival'
+import { FieldMachines, RoverWorld } from '../rover/RoverWorld'
+import type { RoverRuntime } from '../rover/RoverWorld'
+import { boulders, pebbles } from '../rover/drive'
+import type { RoverState } from '../rover/drive'
 import type { Cue, Position, Station, WorldState } from './views'
 
 type Light = 'Sunlight' | 'Ridge shadow' | 'Solar alert'
@@ -26,13 +35,16 @@ const crewHomes: Position[] = [[-1.35, 0, -.43], [1.08, 0, -1.52], [2.20, 0, .56
 type Props = {
   view: View; cue: Cue | null; replay: number; light: Light; world: WorldState; reduceMotion: boolean
   taskStation: Station | null
+  watchOpen: boolean; guided: boolean
+  film: Dispatch | null
+  rover: MutableRefObject<RoverRuntime>; riding: number | null; driverOccupied: boolean; onRoverUpdate: (state: RoverState) => void; onRoverSound: (name: 'impact' | 'motor', volume?: number) => void
   arrival: boolean; onArrivalEnd: () => void; avionics: boolean
   helmet: boolean; room: Room | null; night: boolean; lamp: boolean; paused: boolean
   consoleContent: ReactNode; pilot: MutableRefObject<Pilot>; onFix: (fix: SuitFix) => void; onStep: () => void; impacts: readonly Impact[]; incoming: readonly Playback[]
   zoom: { distance: number; revision: number }; onSelect: (station: Station) => void; onUnavailable: () => void; onReady: () => void
 }
 
-const home: Position = [15.1, 14.3, 23.4]
+const home: Position = [19, 19, 27]
 const center: Position = [-.45, .95, -.45]
 const cameraOffset = {
   lander: [6.8, 5.1, 9.5],
@@ -44,7 +56,7 @@ const cameraOffset = {
   greenhouse: [4.9, 4.2, 8.35],
   rover: [6.4, 5.6, 9.1],
   lab: [4.4, 3.2, 7.2],
-  radio: [5.35, 4.25, 7.3],
+  radio: [5.35, 4.25, 7.3], drill: [6,4,8], ice: [6,4,8], samples: [6,4,8],
 } satisfies Record<Station, Position>
 
 function Camera({ view, zoom, reduceMotion, cue }: Pick<Props, 'view' | 'zoom' | 'reduceMotion' | 'cue'>) {
@@ -107,7 +119,7 @@ function Camera({ view, zoom, reduceMotion, cue }: Pick<Props, 'view' | 'zoom' |
 
 function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
   const terrain = useMemo(() => {
-    const geometry = new PlaneGeometry(142, 142, 142, 142)
+    const geometry = new PlaneGeometry(142, 142, 248, 248)
     geometry.rotateX(-Math.PI / 2)
     const positions = geometry.attributes.position
     const colors: number[] = []
@@ -122,7 +134,11 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
       positions.setY(index, terrainHeight(x, z) - craterDepthAt(x, z, impacts))
       const weathered = Math.sin(x * .22 + z * .31) * Math.cos(z * .26)
       const trail = Math.abs(z - 2.75 - Math.sin(x * .34) * .39) < 1.14 ? .022 * (1 - MathUtils.smoothstep(Math.abs(x), 6, 10)) : 0
-      const shade = .335 + powdered * .028 + grit * .028 + weathered * .054 + rim * .048 - trail
+      const craterTone = naturalCraters.reduce((tone,c) => {
+        const r = Math.hypot(x-c.x,z-c.z)/c.radius
+        return tone + .044*Math.exp(-(((r-.95)/.24)**2)) - .067*Math.max(0,1-r*r)
+      },0)
+      const shade = .346 + powdered * .028 + grit * .021 + weathered * .044 + rim * .039 - trail + craterTone
       color.setRGB(shade * 1.04, shade * 1.01, shade * .96)
       if (distance > 21) color.multiplyScalar(.98 + weathered * .07)
       colors.push(color.r, color.g, color.b)
@@ -138,18 +154,18 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
   return <>
     <mesh geometry={terrain.geometry} receiveShadow>
       <bufferAttribute attach="geometry-attributes-color" args={[terrain.colors, 3]} />
-      <meshStandardMaterial map={dust.diffuse} bumpMap={dust.relief} bumpScale={.048} vertexColors roughness={1} />
+      <meshStandardMaterial map={dust.diffuse} bumpMap={dust.relief} bumpScale={.029} vertexColors roughness={1} />
     </mesh>
     <BoulderField impacts={impacts} />
     <Stars radius={105} depth={16} count={650} factor={2.4} saturation={0} fade speed={0} />
   </>
 }
 
-const rockPalette = ['#6a6862', '#555856', '#85817a', '#9c8f7e', '#494b4a']
+const rockField = [boulders, pebbles]
 
 function BoulderField({ impacts }: { impacts: readonly Impact[] }) {
   const large = useRef<InstancedMesh>(null)
-  const pebbles = useRef<InstancedMesh>(null)
+  const pebbleMesh = useRef<InstancedMesh>(null)
   const rock = useMemo(() => {
     const geometry = new DodecahedronGeometry(1, 1)
     const vertices = geometry.attributes.position
@@ -163,24 +179,12 @@ function BoulderField({ impacts }: { impacts: readonly Impact[] }) {
   }, [])
   const pebble = useMemo(() => new IcosahedronGeometry(1, 0), [])
   useEffect(() => () => { rock.dispose(); pebble.dispose() }, [rock, pebble])
-  const field = useMemo(() => {
-    const next = random(214)
-    const around = (count: number, near: number, far: number, small: boolean) => Array.from({ length: count }, (_, i) => {
-      const angle = i * 2.39996 + next() * .62
-      const radius = near + next() ** .77 * (far - near)
-      const x = Math.cos(angle) * radius * 1.16, z = Math.sin(angle) * radius
-      const size = small ? .019 + next() ** 2 * .11 : .16 + next() ** 2.75 * 1.19
-      return { x, z, size, turn: next() * 6.28, stretch: .64 + next() * .58, tint: rockPalette[Math.floor(next() * rockPalette.length)] }
-    })
-    return [around(220, 10, 55, false).filter(({ x, z }) => Math.hypot(x + .8, z - 10.8) > 3.1 && Math.abs(x + 11.6) + Math.abs(z - 3.4) > 2), around(660, 2.8, 35, true)]
-  }, [])
-
   useLayoutEffect(() => {
     const transform = new Object3D()
     const tint = new Color()
-    for (const [i, mesh] of [large.current, pebbles.current].entries()) {
+    for (const [i, mesh] of [large.current, pebbleMesh.current].entries()) {
       if (!mesh) continue
-      field[i].forEach(({ x, z, size, stretch, turn, tint: color }, index) => {
+      rockField[i].forEach(({ x, z, size, stretch, turn, tint: color }, index) => {
         transform.position.set(x, terrainHeight(x, z) + size * .23 - craterDepthAt(x, z, impacts), z)
         transform.rotation.set(.19 * Math.sin(turn), turn, .34 * Math.cos(turn))
         transform.scale.set(size * 1.36, size * stretch, size * .98)
@@ -192,11 +196,11 @@ function BoulderField({ impacts }: { impacts: readonly Impact[] }) {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
       mesh.computeBoundingSphere()
     }
-  }, [field, impacts])
+  }, [impacts])
 
   return <>
-    <instancedMesh ref={large} args={[rock, undefined, field[0].length]} castShadow receiveShadow><meshStandardMaterial roughness={.97} flatShading /></instancedMesh>
-    <instancedMesh ref={pebbles} args={[pebble, undefined, field[1].length]} receiveShadow><meshStandardMaterial roughness={1} flatShading /></instancedMesh>
+    <instancedMesh ref={large} args={[rock, undefined, boulders.length]} castShadow receiveShadow><meshStandardMaterial roughness={.97} flatShading /></instancedMesh>
+    <instancedMesh ref={pebbleMesh} args={[pebble, undefined, pebbles.length]} receiveShadow><meshStandardMaterial roughness={1} flatShading /></instancedMesh>
   </>
 }
 
@@ -206,125 +210,57 @@ function Crew({ cue, sheltered, reduceMotion, helmet, focusCrew, paused, replay,
 }) {
   const people = useRef<(Group | null)[]>([])
   const joints = useRef<(Group | null)[][]>([[], [], [], []])
-  const elapsed = useRef(0)
-  const idle = useRef(0)
-  const focusTime = useRef(0)
+  const time = useRef(0)
   const invalidate = useThree(state => state.invalidate)
+  const [bx,,bz] = stations.crew.position
+  const paths = useRef(crewHomes.map(([x,,z],i)=>startWalk(bx+x,bz+z,[1.12,-.38,-.82,2.01][i])))
   const evacuating = cue?.activity === 'shelter'
   const inspecting = cue?.activity === 'repair'
-  const walking = evacuating || inspecting
-  const [baseX, , baseZ] = stations.crew.position
-  const destination = inspecting ? stations.oxygen.position : stations.shelter.position
 
   useEffect(() => {
-    elapsed.current = 0
+    for(const state of paths.current) { state.corner=0;state.stop=0 }
     invalidate()
-  }, [cue?.key, replay, invalidate])
+  }, [cue?.key,replay,invalidate])
 
-  useEffect(() => {
-    focusTime.current = 0
-    invalidate()
-  }, [focusCrew, invalidate])
-
-  useFrame((_, delta) => {
-    const step = Math.min(delta, .07)
-    if (!paused) {
-      idle.current += step
-      focusTime.current += step
-      elapsed.current = Math.min(4.5, elapsed.current + step)
-    }
-    people.current.forEach((actor, index) => {
-      if (!actor) return
-      const [offsetX, , offsetZ] = crewHomes[index]
-      const phase = idle.current + index * .91
-      const travel = !walking ? 0 : reduceMotion ? 1 : MathUtils.smoothstep(elapsed.current, .17 * index, 3.18 + .19 * index)
-      const marching = walking && travel > 0 && travel < .999
-      const startX = baseX + offsetX, startZ = baseZ + offsetZ
-      const endX = destination[0] + (inspecting ? -.78 + index * .5 : 0)
-      const endZ = destination[2] + (inspecting ? 1.7 : 1.54)
-      const curve = evacuating ? 3.4 + index * .26 : .46 + index * .35
-      const x = MathUtils.lerp(startX, endX, travel) - curve * Math.sin(travel * Math.PI)
-      const z = MathUtils.lerp(startZ, endZ, travel)
-      const slopeX = endX - startX - curve * Math.PI * Math.cos(travel * Math.PI)
-      const slopeZ = endZ - startZ
-      actor.visible = (!sheltered || evacuating) && !(evacuating && travel >= .999)
-      const gait = elapsed.current * 13 + index * 1.33
-      actor.position.set(x, (marching ? .026 + .063 * Math.abs(Math.sin(gait)) : .001) + terrainHeight(x, z) + .055, z)
-      actor.rotation.y = marching ? Math.atan2(slopeX, slopeZ) : [1.12, -.38, -.82, 2.01][index]
-      const [torso, head, leftArm, rightArm, leftElbow, rightElbow, leftLeg, rightLeg, leftKnee, rightKnee] = joints.current[index]
-      const stride = marching ? Math.sin(gait) : 0
-      const gestures = !marching && !reduceMotion
-      const gesture = gestures ? Math.sin(phase * 1.47) : 0
-      if (torso) torso.rotation.set(marching ? .09 : gesture * .018, gesture * .053, marching ? stride * .043 : gesture * .021)
-      if (head) head.rotation.set(gestures && index === 1 ? .16 : gesture * .034, gesture * .3, gesture * .038)
-      if (leftArm) leftArm.rotation.set(-stride * .42 + (gestures && index === 1 ? -.58 : gesture * .062), 0, index === 1 ? -.09 : gesture * .05)
-      if (rightArm) {
-        const wave = gestures && index === 0 ? Math.max(0, Math.sin(phase * .77 - .35)) : 0
-        rightArm.rotation.set(stride * .43 - wave * 1.28, 0, wave * .28)
+  useFrame((_,delta)=>{
+    const dt = paused ? 0 : Math.min(delta,.054)
+    time.current+=dt
+    const [sx,,sz] = stations[evacuating?'shelter':'oxygen'].position
+    people.current.forEach((actor,i)=>{
+      if(!actor)return
+      const state=paths.current[i]
+      const [ox,,oz]=crewHomes[i]
+      const hx=bx+ox,hz=bz+oz
+      const destination = evacuating ?
+        [[-5.6-i*.25,2.25-i*.23],[-7.1-i*.19,-1.85-i*.16],[-5.42,-4.09+i*.17],[sx,sz+1.52]]
+        : inspecting ? [[-5.8+i*.29,2.46],[sx-.9+i*.57,sz+1.82]]
+          : [[hx+.63+Math.sin(i)*.28,hz-.5],[hx-.28,hz+.68],[hx,hz]]
+      const target=destination[Math.min(state.corner,destination.length-1)]
+      const finishing=state.corner>=destination.length
+      if(!reduceMotion && dt && !finishing) {
+        if(walkTo(state,target[0],target[1], [1.12,-.38,-.82,2.01][i],dt,evacuating?3.4:1.32,evacuating?.22:.11)) {
+          state.stop+=dt
+          if(state.stop>(evacuating||inspecting?.03:2.8+i*.36)){state.corner++;state.stop=0}
+          if(!evacuating&&!inspecting&&state.corner>=destination.length)state.corner=0
+        }
       }
-      if (leftElbow) leftElbow.rotation.x = (gestures && index === 1 ? -.53 : -.09) - Math.max(0, stride) * .29
-      if (rightElbow) rightElbow.rotation.x = -.10 - Math.max(0, -stride) * .29 - (gestures && index === 0 ? .37 * Math.max(0, gesture) : 0)
-      if (leftLeg) leftLeg.rotation.x = stride * .39
-      if (rightLeg) rightLeg.rotation.x = -stride * .39
-      if (leftKnee) leftKnee.rotation.x = Math.max(0, -stride) * .57
-      if (rightKnee) rightKnee.rotation.x = Math.max(0, stride) * .57
+      if (reduceMotion) { state.x = target[0]; state.z = target[1]; state.speed=0 }
+      actor.visible = (!sheltered || evacuating) && !(evacuating && (finishing || reduceMotion))
+      actor.position.set(state.x,terrainHeight(state.x,state.z)+.055+Math.abs(Math.sin(state.phase))*state.speed*.028,state.z)
+      actor.rotation.y=state.yaw
+      poseCrew(joints.current[i],state,time.current,i,reduceMotion,inspecting&&finishing)
     })
-    if (!paused && !reduceMotion && ((walking && elapsed.current < 4.2) || helmet || focusCrew && focusTime.current < 8)) invalidate()
+    if (!paused && !reduceMotion && (helmet || focusCrew || (evacuating || inspecting) && time.current < 16)) invalidate()
   })
 
   return <group onClick={event => {
     event.stopPropagation()
     if (event.delta < 5) onSelect('crew')
   }}>
-    {crewHomes.map(([x, , z], index) => <group key={index} position={[baseX + x, 0, baseZ + z]}
+    {crewHomes.map(([x, , z], index) => <group key={index} position={[bx + x, 0, bz + z]}
       ref={part => { people.current[index] = part }}>
       <Astronaut index={index} rig={(slot, part) => { joints.current[index][slot] = part }} />
     </group>)}
-  </group>
-}
-
-function RoverMotion({ running, reduceMotion, replay, cueKey, powered }: {
-  running: boolean; reduceMotion: boolean; replay: number; cueKey?: string; powered: boolean
-}) {
-  const vehicle = useRef<Group>(null)
-  const wheels = useRef<(Group | null)[]>([])
-  const dust = useRef<(Mesh | null)[]>([])
-  const elapsed = useRef(0)
-  const invalidate = useThree(state => state.invalidate)
-  useEffect(() => {
-    elapsed.current = 0
-    vehicle.current?.position.set(0, 0, 0)
-    vehicle.current?.rotation.set(0, .88, 0)
-    wheels.current.forEach(wheel => { if (wheel) wheel.rotation.x = 0 })
-    invalidate()
-  }, [cueKey, replay, invalidate])
-
-  useFrame((_, delta) => {
-    if (!vehicle.current) return
-    const group = vehicle.current
-    if (!running) return
-    elapsed.current = Math.min(3.9, elapsed.current + Math.min(delta, .06))
-    const t = reduceMotion ? .72 : elapsed.current / 3.9
-    const distance = 3.25 * (t < .64 ? MathUtils.smoothstep(t, 0, .64) : 1 - MathUtils.smoothstep(t, .72, 1))
-    group.position.set(distance * .78, 0, distance * .63)
-    group.rotation.y = .88 + Math.PI * MathUtils.smoothstep(t, .66, .92)
-    wheels.current.forEach(wheel => { if (wheel) wheel.rotation.x = -distance * 2.9 })
-    dust.current.forEach((mesh, index) => {
-      if (!mesh) return
-      const drift = (elapsed.current * .95 + index * .22) % 1
-      mesh.position.set((index % 2 ? -.6 : .6) + drift * .32, .12 + drift * .28, -1.01 - drift * .92)
-      mesh.scale.setScalar(.55 + drift * 1.5)
-      const material = mesh.material as MeshBasicMaterial
-      material.opacity = reduceMotion || t > .96 ? 0 : (1 - drift) * .29
-    })
-    if (!reduceMotion && elapsed.current < 3.9) invalidate()
-  })
-  return <group ref={vehicle} rotation={[0, .88, 0]}>
-    <Rover powered={powered} wheels={(index, group) => { wheels.current[index] = group }} />
-    {running && Array.from({ length: 8 }, (_, index) => <mesh key={index} ref={node => { dust.current[index] = node }}>
-      <dodecahedronGeometry args={[.085, 0]} />
-      <meshBasicMaterial color="#a8a1a3" transparent opacity={0} depthWrite={false} />
-    </mesh>)}
   </group>
 }
 
@@ -403,9 +339,10 @@ function WatchContext({ onUnavailable }: Pick<Props, 'onUnavailable'>) {
 
 function TaskBeacon({ station, onSelect }: { station: Station; onSelect: (station: Station) => void }) {
   const [x, , z] = stations[station].position
+  const elevation = terrainHeight(x,z)
   const height = station === 'crew' ? 1.72 : station === 'solar' || station === 'radio' ? 4.48 : 2.75
 
-  return <group position={[x, height * stationHeight[station], z]}>
+  return <group position={[x, elevation + height * stationHeight[station], z]}>
     <mesh onClick={event => {
       event.stopPropagation()
       if (event.delta < 5) onSelect(station)
@@ -419,26 +356,26 @@ function TaskBeacon({ station, onSelect }: { station: Station; onSelect: (statio
   </group>
 }
 
-function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, onSelect, onUnavailable, onReady,
-  helmet, room, night, lamp, paused, arrival, onArrivalEnd, avionics, consoleContent, pilot, onFix, onStep, impacts, incoming }: Props) {
+function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, watchOpen, guided, onSelect, onUnavailable, onReady,
+  helmet, room, night, lamp, paused, arrival, onArrivalEnd, film, rover, riding, driverOccupied, onRoverUpdate, onRoverSound, avionics, consoleContent, pilot, onFix, onStep, impacts, incoming }: Props) {
   const shadow = night || light === 'Ridge shadow'
   const storm = light === 'Solar alert'
   const conserving = cue?.activity === 'conserve'
   const motion = (run: boolean) => ({ run, replay: `${cue?.key ?? ''}/${replay}`, still: reduceMotion })
   const model = (station: Station, markerRadius: number) => ({ station, markerRadius, selected: !helmet && view.station === station, onSelect })
-  return <Canvas frameloop="demand" dpr={[1, 1.75]} shadows camera={{ position: home, fov: 37, near: .1, far: 185 }}
+  return <Canvas frameloop="demand" dpr={[1, 2]} shadows camera={{ position: home, fov: 37, near: .1, far: 465 }}
     gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={onReady}>
     <WatchContext onUnavailable={onUnavailable} />
-    {!room && <>
+    {(!room || !helmet || film) && <>
     <color attach="background" args={[helmet ? '#03050c' : storm ? '#171625' : '#101621']} />
     <fog attach="fog" args={[helmet ? '#080b14' : storm ? '#1d1d2f' : '#171e2d', arrival ? 72 : 45, 116]} />
-    <hemisphereLight args={['#ceddff', '#696473', night ? .19 : shadow ? 1.04 : 1.19]} />
-    <directionalLight position={sunPosition} intensity={night ? .08 : shadow ? .65 : storm ? 1.5 : 2.37} color={shadow ? '#c7d5fa' : '#fff3dc'}
-      castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-21} shadow-camera-right={21}
-      shadow-camera-top={18} shadow-camera-bottom={-18} shadow-normalBias={.035} />
+    <hemisphereLight args={['#ceddff', '#696473', night ? .19 : shadow ? 1.04 : 1.3]} />
+    <directionalLight position={sunPosition} intensity={night ? .08 : shadow ? .65 : storm ? 1.5 : 3.32} color={shadow ? '#c7d5fa' : '#fff3dc'}
+      castShadow shadow-mapSize={[4096, 4096]} shadow-camera-left={-30} shadow-camera-right={30}
+      shadow-camera-top={24} shadow-camera-bottom={-24} shadow-camera-far={135} shadow-bias={-.00013} shadow-normalBias={.023} />
     <directionalLight position={[8, 5, -10]} intensity={night ? .13 : shadow ? .48 : .61} color={storm ? '#b29de0' : '#8daae3'} />
     <LunarTerrain impacts={impacts} />
-    {(helmet || arrival) && <Earth />}
+    <Earth />
     {!shadow && <SurfaceSun />}
     {incoming.map(flight => <ImpactFlight key={flight.key} spec={flight} reduced={reduceMotion} shake={false} />)}
     {impacts.map(strike => <ImpactMark key={strike.id} strike={strike} y={terrainHeight(strike.x, strike.z) + .09} rimOnly />)}
@@ -455,20 +392,21 @@ function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStatio
     <StationModel {...model('lab', 2.2)}><Lab powered={world.powered && !conserving} samples={world.samples}
       scanning={cue?.activity === 'lab' && cue.station === 'lab'} /></StationModel>
     <StationModel {...model('radio', 1.89)}><RadioMast powered={world.powered} motion={motion(cue?.activity === 'radio' || cue?.activity === 'received')} /></StationModel>
-    <StationModel {...model('rover', 2.05)}>
-      <Platform width={2.85} depth={3.17} />
-      <RoverMotion running={cue?.activity === 'rover'} reduceMotion={reduceMotion} replay={replay} cueKey={cue?.key} powered={world.powered} />
-    </StationModel>
+    <group position={stations.rover.position}><Platform width={3.5} depth={4.15} /></group>
+    <FieldMachines />
     <StationModel {...model('crew', 1.36)}>{world.crewSheltered && <Ring at={[0, .23, 0]} radius={.85} opacity={.26} />}</StationModel>
-    <Crew cue={cue} sheltered={world.crewSheltered} reduceMotion={reduceMotion} helmet={helmet} focusCrew={!helmet && view.station === 'crew'} paused={paused} replay={replay} onSelect={onSelect} />
+    <Crew cue={cue} sheltered={world.crewSheltered} reduceMotion={reduceMotion} helmet={helmet} focusCrew={!!film || !helmet && view.station === 'crew'} paused={paused && !film} replay={replay} onSelect={onSelect} />
     {cue && <Effects key={cue.key} cue={cue} reduceMotion={reduceMotion} replay={replay} />}
-    {taskStation && !arrival && <TaskBeacon station={taskStation} onSelect={onSelect} />}
+    {guided && taskStation && helmet && !room && !arrival && !film && <Guidance station={taskStation} rover={rover} impacts={impacts} />}
+    {taskStation && !arrival && !film && (!guided || !helmet) && <TaskBeacon station={taskStation} onSelect={onSelect} />}
     </>}
-    {room && <><color attach="background" args={['#101727']} /><Interior room={room} landerReady={world.landerReady} avionics={avionics} paused={paused} reduced={reduceMotion} />
-      {avionics && <Html center position={[0, 1.67, -2.5]} zIndexRange={[9, 8]}>{consoleContent}</Html>}
+    <group visible={!room || !helmet || !!film}><RoverWorld rover={rover} pilot={pilot} impacts={impacts} paused={paused} reduced={reduceMotion} riding={riding} driverOccupied={driverOccupied} onUpdate={onRoverUpdate} onSound={onRoverSound} /></group>
+    {room && helmet && !film && <><color attach="background" args={['#101727']} /><group scale={cabinScale[room]}><Interior room={room} landerReady={world.landerReady} avionics={avionics} paused={paused} reduced={reduceMotion} />
+      {avionics && <Html center position={[0, 1.67, -2.5]} zIndexRange={[9, 8]}>{consoleContent}</Html>}</group>
+      <InteriorCrew key={room} room={room} paused={paused} reduced={reduceMotion} />
     </>}
-    {arrival ? <ArrivalCamera onEnd={onArrivalEnd} /> : helmet ? <HelmetScene avionics={avionics} pilot={pilot} room={room} lamp={lamp} paused={paused} reduceMotion={reduceMotion} onFix={onFix} onStep={onStep} impacts={impacts} />
-      : <Camera view={view} zoom={zoom} reduceMotion={reduceMotion} cue={cue} />}
+    {arrival ? <ArrivalCamera onEnd={onArrivalEnd} /> : film ? <DispatchCamera key={film.kind + film.title} film={film} reduced={reduceMotion} /> : !helmet ? <Camera view={view} zoom={zoom} reduceMotion={reduceMotion} cue={cue} /> : null}
+    {!arrival && <HelmetScene avionics={avionics} pilot={pilot} room={room} lamp={lamp} paused={paused} cameraHeld={!!film || !helmet} watchOpen={watchOpen} rover={rover} riding={riding} reduceMotion={reduceMotion} onFix={onFix} onStep={onStep} impacts={impacts} />}
   </Canvas>
 }
 

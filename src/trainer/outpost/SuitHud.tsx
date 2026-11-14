@@ -8,7 +8,7 @@ import type { Room, SuitFix } from './helmet'
 import './suit.css'
 
 type Props = {
-  fix: SuitFix; mission: Mission; room: Room | null; objective: Station | null
+  fix: SuitFix; mission: Mission; room: Room | null; objective: Station | null; objectiveText?: string
   cue: Cue | null
   night: boolean; lamp: boolean; breathing: boolean; elapsed: number; suitActive: boolean
   onMove: (move: [number, number]) => void; onDrag: (x: number, y: number) => void; onHop: () => void; onRun: (run: boolean) => void
@@ -16,7 +16,7 @@ type Props = {
   onInteract: () => void; onRetry: () => void; onLamp: () => void; onNight: () => void; onAudio: () => void
 }
 
-export function SuitHud({ fix, mission, room, objective, cue, night, lamp, breathing, elapsed, suitActive, onMove, onDrag, onHop, onRun, onExitRoom, onInteract, onRetry, onLamp, onNight, onAudio }: Props) {
+export function SuitHud({ fix, mission, room, objective, objectiveText, cue, night, lamp, breathing, elapsed, suitActive, onMove, onDrag, onHop, onRun, onExitRoom, onInteract, onRetry, onLamp, onNight, onAudio }: Props) {
   const distance = room ? 0 : Math.round(Math.hypot(fix.x, fix.z))
   const oxygen = Math.max(5, Math.round(Math.min(100, mission.resources.oxygen + 35) - elapsed * .065))
   const power = Math.max(5, Math.round(Math.min(100, mission.resources.power + 39) - elapsed * (lamp ? .095 : .033)))
@@ -41,7 +41,9 @@ export function SuitHud({ fix, mission, room, objective, cue, night, lamp, breat
         </div>
         <span>{room ? stations[room].title : `${compass} · ${String(fix.heading % 360).padStart(3, '0')}°`}</span>
         {room === 'lander' ? <strong>{mission.landerReady ? 'Backup power online' : 'Walk to the backup power console'}</strong>
-        : target && <strong><span className="suit-bearing" aria-hidden="true" style={{ transform: `rotate(${objectiveBearing}deg)` }}>↑</span> {target.title} · {distanceToObjective} m</strong>}
+        : target && <strong><span className="suit-bearing" aria-hidden="true" style={{ transform: `rotate(${objectiveBearing}deg)` }}>↑</span> {objectiveText ?? target.title} · {distanceToObjective} m</strong>}
+        {!target && objectiveText && <strong>{objectiveText}</strong>}
+        {room && fix.z > 0 && <button type="button" className="room-door-prompt" onClick={onExitRoom}>Exit airlock <kbd>E</kbd></button>}
       </div>
       {!room && <div className="suit-radar" aria-hidden="true">
         <div className="suit-radar-map">

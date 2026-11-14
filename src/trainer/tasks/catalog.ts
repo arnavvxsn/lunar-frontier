@@ -86,6 +86,9 @@ export type Task = {
   | { kind: 'aim'; target: number; start: number; max: number; controls: [string, string]; unit: string; signal: string }
   | { kind: 'switches'; switches: readonly { label: string; readout: string; target: boolean }[] }
   | { kind: 'sequence'; steps: readonly string[]; order: readonly number[] }
+  | { kind: 'signal'; cadence: readonly number[]; channels: readonly { name: string; pulses: readonly number[] }[] }
+  | { kind: 'sort'; batches: readonly { label: string; keep: boolean }[] }
+  | { kind: 'samples'; rocks: readonly { label: string; reading: string; clean: boolean }[] }
   | { kind: 'route'; cells: readonly string[]; goal: number; blocked: readonly number[] }
 )
 
@@ -110,7 +113,7 @@ export const tasks: Record<ShiftId, Task> = {
   },
   crops: {
     station: 'greenhouse', title: 'Set the grow lamps', kind: 'switches',
-    instruction: 'This crop’s practice recipe calls for 630 nm red and 455 nm blue. Switch on those two lamps.',
+    instruction: 'Tune the grow recipe to 630 nm red and 455 nm blue. Leave the other wavelengths off.',
     switches: [
       { label: 'Red lamp', readout: '630 nm', target: true },
       { label: 'Green lamp', readout: '530 nm', target: false },
@@ -121,7 +124,7 @@ export const tasks: Record<ShiftId, Task> = {
     data: 'plants',
   },
   storm: {
-    station: 'crew', title: 'Plot a covered crew route', kind: 'route',
+    station: 'shelter', title: 'Plot a covered crew route', kind: 'route',
     instruction: 'Move one tile at a time from the airlock to the shelter. Use the covered corridor and avoid exposed ground.',
     cells: [
       'Airlock', 'Covered', 'Exposed', 'Exposed',
@@ -141,10 +144,10 @@ export const tasks: Record<ShiftId, Task> = {
     data: 'water',
   },
   radio: {
-    station: 'radio', title: 'Tune the Earth link', kind: 'aim', target: 128, start: 60, max: 200, unit: ' s', controls: ['Listen earlier', 'Listen later'], signal: 'Timing match',
-    instruction: 'The one-way trip takes about 1.28 seconds. Set the receiver to listen after one leg of the trip. Use the live signal meter to fine-tune it.',
-    result: 'The receiver is set for one leg of the trip. A reply still has to travel both ways.',
-    data: 'distance',
+    station: 'radio', title: 'Match Earth’s reply', kind: 'signal', cadence: [2, 1, 3, 2],
+    channels: [{name:'Channel A',pulses:[2,3,1,2]},{name:'Channel B',pulses:[2,1,3,2]},{name:'Channel C',pulses:[1,2,3,1]}],
+    instruction: 'Earth echoes the same pulse pattern after a round trip. Compare the returned channels and pick the one that matches.',
+    result: 'You isolated the reply. Radio takes about 1.28 seconds each way at the mean Earth–Moon distance.', data: 'distance',
   },
 }
 
@@ -154,4 +157,34 @@ export function dialStep(task: Extract<Task, { kind: 'aim' }>) {
 
 export function dialValue(task: Extract<Task, { kind: 'aim' }>, value: number) {
   return task.unit === ' s' ? (value / 100).toFixed(2) + task.unit : value + task.unit
+}
+
+export const fieldTasks: Record<'drill' | 'ice' | 'samples', Task> = {
+  drill: {station:'drill', title:'Recover a core sample', kind:'sequence', steps:['Lift core tube','Set anchor feet','Lower drill head','Lock core sleeve'], order:[1,2,3,0],
+    instruction:'Anchor → lower the drill → lock the sleeve → lift the core. The anchors keep the rig steady in low gravity.', data:'terrain',result:'The sleeve kept the layers in their original order.'},
+  ice: {station:'ice', title:'Sort the cold-trap material', kind:'sort', batches:[{label:'Clear ice grains',keep:true},{label:'Dry basalt',keep:false},{label:'Ice-bearing regolith',keep:true},{label:'Metal scrap',keep:false}],
+    instruction:'Choose the two batches that can supply water, then send them to the collector.',data:'cold',result:'Water recovered from icy regolith can feed the recycler.'},
+  samples: {station:'samples', title:'Collect a clean rock sample', kind:'samples', rocks:[
+    {label:'Rock A',reading:'Loose dust on a broken surface',clean:false},{label:'Rock B',reading:'Touch marks on the sample face',clean:false},
+    {label:'Rock C',reading:'Intact face with no handling marks',clean:true},{label:'Rock D',reading:'Metal flakes from rover traffic',clean:false}],
+    instruction:'Inspect the four site samples. Seal the rock with an intact, untouched face.',data:'rocks',result:'The sample is sealed for the lab.'},
+}
+
+export const habitatTask: Task = {
+  station: 'habitat', title: 'Pressurize the crew cabin', kind: 'sequence',
+  steps: ['Confirm pressure holds', 'Close outer hatch', 'Open cabin air valve'], order: [1, 2, 0],
+  instruction: 'Close the outer hatch, open the cabin air valve, and verify that pressure holds.',
+  data: 'water', result: 'The hatch is sealed and the cabin pressure holds.',
+}
+
+export const recorderTask: Task = {
+  station: 'samples', title: 'Recover the missing recorder', kind: 'samples', data: 'rocks',
+  instruction: 'Inspect each piece of debris. Recover the flight recorder with its data port intact.',
+  rocks: [
+    { label: 'Fragment A', reading: 'Heat shield tile with no electronics', clean: false },
+    { label: 'Fragment B', reading: 'Flight recorder with an intact data port', clean: true },
+    { label: 'Fragment C', reading: 'Cracked housing with its circuit board missing', clean: false },
+    { label: 'Fragment D', reading: 'Broken antenna mast', clean: false },
+  ],
+  result: 'The recorder is sealed for the lab. Its data can help the crew find out what happened to the cargo lander.',
 }

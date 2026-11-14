@@ -23,7 +23,7 @@ export default function ShiftRecap({ mission, outcome, open, onReplay, onContinu
   const shift = shifts[outcome.shift]
   const lessonSource = source ?? shift.source
   const next = outcome.status === 'active' ? shifts[scenario.order[completed]] : null
-  const recalled = outcome.status === 'aborted'
+  const recalled = !!outcome.alert
   const StatusIcon = recalled ? TriangleAlert : Check
   const contact = outcome.shift === 'radio' && !recalled
   const samples = contact ? outcome.sent : mission.samples
@@ -57,7 +57,7 @@ export default function ShiftRecap({ mission, outcome, open, onReplay, onContinu
       <div className="recap-body">
         <div className={`recap-symbol${recalled ? ' recalled' : ''}`}><StatusIcon size={31} aria-hidden="true" /></div>
         <p className="recap-kicker">Shift {number(completed)} · {shift.title}</p>
-        <h2 tabIndex={-1} ref={heading} id="shift-recap-title">{recalled ? 'Shift ended.' : 'Shift complete!'}</h2>
+        <h2 tabIndex={-1} ref={heading} id="shift-recap-title">{outcome.lostCrew ? 'Crew lost.' : recalled ? 'Shift ended.' : 'Shift complete!'}</h2>
         <h3>{outcome.title}</h3>
         <p className="recap-outcome">{outcome.message}</p>
 

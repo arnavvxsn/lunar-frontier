@@ -55,30 +55,31 @@ export function Decal({ at, size, title, accent = '#314771', turn }: {
 }) {
   const map = useMemo(() => {
     const canvas = document.createElement('canvas')
-    canvas.width = 256
-    canvas.height = 92
+    canvas.width = 512
+    canvas.height = 184
     const ctx = canvas.getContext('2d')
     if (ctx) {
+      ctx.scale(2, 2)
       ctx.fillStyle = '#e0e3e6'
       ctx.fillRect(0, 0, 256, 92)
       ctx.fillStyle = accent
       ctx.fillRect(0, 0, 14, 92)
       ctx.font = 'bold 29px sans-serif'
-      ctx.fillText(title, 26, 43)
+      ctx.fillText(title, 26, 43, 217)
       ctx.font = 'bold 12px sans-serif'
       ctx.fillText('SHACKLETON OUTPOST', 26, 65)
       for (let i = 0; i < 8; i++) ctx.fillRect(26 + i * 15, 74, i % 2 ? 8 : 5, 4)
     }
     const texture = new CanvasTexture(canvas)
     texture.colorSpace = SRGBColorSpace
-    texture.anisotropy = 4
+    texture.anisotropy = 12
     return texture
   }, [title, accent])
 
   useEffect(() => () => map.dispose(), [map])
   return <mesh position={at} rotation={turn}>
     <planeGeometry args={size} />
-    <meshStandardMaterial map={map} roughness={.78} />
+    <meshStandardMaterial map={map} roughness={.78} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
   </mesh>
 }
 
@@ -189,6 +190,7 @@ export function Habitat({ powered }: { powered: boolean }) {
     }))} />
     <Plate at={[0, 1.93, 1.29]} size={[.8, .09, .23]} color="#b2a17e" />
     <Block at={[0, 1.88, 1.38]} size={[.64, .026, .05]} color={powered ? amber : dark} glow={powered ? amber : undefined} />
+    <MissionBadge at={[.77,1.36,1.18]} size={.39} />
     <Decal at={[1, 1.04, .997]} size={[.54, .195]} title="HAB-01" />
     {[-.4, .4].map(x => <group key={x}>
       <Tube at={[x, .67, 2.01]} radius={.033} length={.99} color={metal} turn={[.73, 0, 0]} />
@@ -323,7 +325,7 @@ export function Greenhouse({ powered, cropReady, motion }: { powered: boolean; c
     if (elapsed.current < 2.9) invalidate()
   })
   return <>
-    <Platform width={4.2} depth={2.9} />
+    <Platform width={4.3} depth={3.06} />
     <Plate at={[0, .33, 0]} size={[3.9, .32, 2.64]} color={metal} radius={.083} />
     <Decal at={[.63, .348, 1.331]} size={[1.04, .24]} title="GREENHOUSE" accent="#386951" />
     {[-1.23, 0, 1.23].map((x, tray) => <group key={x}>
@@ -352,6 +354,10 @@ export function Greenhouse({ powered, cropReady, motion }: { powered: boolean; c
     <Display at={[0, .906, 1.362]} size={[.46, .283]} label="NUTRIENTS" value={powered ? 'FLOW OK' : 'STANDBY'} tint="#c8e98c" />
     <Decal at={[0, .632, 1.364]} size={[.46, .12]} title="IRRIGATION" accent="#386951" />
     <Block at={[0, 1.26, .62]} size={[3.38, .055, .08]} color={lamp} glow={powered ? lamp : undefined} />
+    <Plate at={[0,.807,1.344]} size={[.81,1.11,.16]} radius={.095} color="#5d7b7c" />
+    <Plate at={[0,.805,1.436]} size={[.61,.94,.084]} color="#a3b7b2" radius={.073} />
+    <Decal at={[0,.895,1.482]} size={[.45,.155]} title="AIRLOCK" />
+    <Block at={[.192,.65,1.5]} size={[.048,.13,.05]} color="#33464b" />
     <Plate at={[-1.95, .8, .08]} size={[.18, .68, .78]} color={metal} />
     <Block at={[-2.048, .87, .15]} size={[.025, .46, .054]} color={shell} />
     <Tube at={[1.8, .59, 1.24]} radius={.049} length={.89} turn={[0, 0, Math.PI / 2]} color="#699ba4" />
@@ -406,20 +412,40 @@ export function Shelter({ powered, reinforced, adding, motion }: {
 }
 
 export function Rover({ powered, wheels }: { powered: boolean; wheels?: (index: number, group: Group | null) => void }) {
-  return <>
-    <Plate at={[0, .627, 0]} size={[1.6, .45, 2.49]} radius={.18} />
-    <Plate at={[0, .91, .4]} size={[1.18, .24, 1.15]} color={blue} radius={.09} />
+  return <group scale={[1.16,1,1.36]}>
+    <Plate at={[0, .627, 0]} size={[1.78, .45, 2.62]} radius={.18} color="#b1b7b8" finish="alloy" />
+    <Plate at={[0, .84, .96]} size={[1.5, .23, .59]} color="#a7adad" radius={.09} finish="alloy" />
+    <Fittings pieces={Array.from({length:11},(_,i)=>({at:[0,.86,-.85-i*.047],size:[1.38,.042,.024],color:i%3?'#828e91':'#515b60'}))}/>
+    <Cable points={[[-.68,.86,-.88],[-.68,1.04,-.95],[-.54,1.04,-1.37],[.54,1.04,-1.37],[.68,1.04,-.95],[.68,.86,-.88]]} radius={.035} color="#929d9e" />
+    <Fittings shape="hex" pieces={[-1,1].flatMap(side=>Array.from({length:6},(_,i)=>({at:[side*.867,.687,-1.11+i*.443],size:[.065,.033,.06],turn:[0,0,Math.PI/2],color:'#949c9a'})))}/>
+    <Plate at={[0,.62,-1.38]} size={[1.76,.18,.32]} color="#555f60" finish="alloy" />
+    {[-.76,.76].map(x => <group key={x}>
+      <Cable points={[[x,.73,-1.33],[x,1.5,-1.26],[x,1.88,-.7],[x,1.86,.51],[x,1.59,.88],[x,.87,1.04]]} radius={.046} color="#9ba7a8" />
+      <Fittings pieces={[-1,0,1].flatMap(z=>[0,1,2,3].map(i=>({at:[x,.47+i*.053,z*.83],size:[.20,.024,.20],color:i%2?'#aaa79a':'#5f6668'})))} />
+    </group>)}
+    {[-.56,.56].map(x=><group key={x} position={[x,1.78,.77]}>
+      <Plate at={[0,0,0]} size={[.29,.133,.115]} color="#4a575e" />
+      <Block at={[0,0,.068]} size={[.23,.079,.031]} color="#f1d8a1" glow={powered?'#ecc682':undefined} />
+    </group>)}
+    <Tube at={[0,1.79,.68]} radius={.043} length={1.59} turn={[0,0,Math.PI/2]} color="#8c9897" />
+    <Hatch at={[.915,.64,-.62]} size={[.53,.35]} color="#8a9390" turn={[0,Math.PI/2,0]} />
+    <Display at={[0,1.05,.96]} size={[.49,.28]} label="TRACTION" value="DRIVE BUS" mode="grid" />
+    {[[-.45,.39],[.45,.39],[-.53,-.46],[0,-.46],[.53,-.46]].map(([x,z],i)=><group key={i} position={[x,.81,z]}>
+      <Plate at={[0,.09,0]} size={[.37,.12,.32]} color="#586366" finish="fabric" />
+      <Plate at={[0,.24,-.168]} size={[.37,.35,.084]} color="#4d585b" finish="fabric" />
+      <Fittings pieces={[-.115,.115].map(l=>({at:[l,.25,-.121],size:[.032,.25,.022],color:'#a38a5c'}))} />
+    </group>)}
     <Plate at={[0, 1.04, .75]} size={[.89, .25, .55]} color="#405e89" turn={[-.44, 0, 0]} radius={.09} />
     <Plate at={[0, .961, -.64]} size={[1.21, .29, .85]} color={metal} />
     <Plate at={[0, 1.14, -.62]} size={[.91, .142, .64]} color="#758aa2" />
+    <MissionBadge at={[.51,.71,1.4]} size={.27} />
     <Decal at={[0, .75, 1.258]} size={[.63, .21]} title="ROVER-01" />
     <Plate at={[0, .68, -1.255]} size={[1.42, .19, .155]} color="#3b4140" />
     <Plate at={[0, .56, 1.29]} size={[1.51, .13, .205]} color="#444d50" />
     {[-.61, .61].map(x => <group key={x}>
       <Cable points={[[x, .7, -.94], [x, 1.34, -.84], [x, 1.43, .34], [x, 1.27, .55], [x, .88, .69]]} radius={.042} color="#9aaba9" />
       <Hatch at={[x, .99, -.62]} size={[.56, .33]} color="#887e68" turn={[0, Math.sign(x) * Math.PI / 2, 0]} />
-      <Plate at={[x * .55, 1.079, .51]} size={[.44, .27, .38]} color="#414a49" finish="fabric" />
-      <Plate at={[x * .55, 1.173, .326]} size={[.43, .46, .15]} color="#434e4d" finish="fabric" turn={[-.16, 0, 0]} />
+
     </group>)}
     {[-.89, .89].flatMap((x, side) => [-.83, 0, .83].map((z, axle) => <group key={`${x}/${z}`} position={[x, .357, z]}>
       <Tube at={[-x * .21, .097, 0]} radius={.074} length={.43} color={metal} turn={[0, 0, Math.PI / 2]} />
@@ -446,7 +472,7 @@ export function Rover({ powered, wheels }: { powered: boolean; wheels?: (index: 
       <Block at={[x, .694, 1.322]} size={[.21, .075, .035]} color={powered ? amber : dark} glow={powered ? amber : undefined} />
       <Tube at={[x, .96, -.9]} radius={.06} length={.21} color={blue} />
     </group>)}
-  </>
+  </group>
 }
 
 export function Lab({ powered, scanning, samples }: { powered: boolean; scanning: boolean; samples: number }) {
@@ -531,7 +557,7 @@ function SuitSegment({ at, radius, length, color = shell, scale = [1, 1, 1] }: {
   </mesh>
 }
 
-export function Astronaut({ index, rig }: { index: number; rig: (slot: number, group: Group | null) => void }) {
+export function Astronaut({ index, rig, seated = false }: { index: number; rig: (slot: number, group: Group | null) => void; seated?: boolean }) {
   const color = stripes[index]
   const name = ['COMMANDER', 'ENGINEER', 'SCIENCE', 'PILOT'][index]
   return <>
@@ -552,6 +578,7 @@ export function Astronaut({ index, rig }: { index: number; rig: (slot: number, g
       <Decal at={[0, .094, .2]} size={[.186, .064]} title={name} accent={color} />
       <Block at={[0, .019, .201]} size={[.14, .019, .01]} color={color} />
       <Fittings pieces={[-.126, .126].flatMap(x => [.044, .085, .126].map((y, i) => ({ at: [x, y, .181], size: [.031, .023, .03], color: i === 1 ? '#d6ad62' : '#6e8e87' })))} />
+      <MissionBadge at={[-.139,.216,.146]} size={.102} />
       <Plate at={[0, -.074, .146]} size={[.118, .07, .047]} color="#a59a82" />
       <Tube at={[0, .358, .009]} radius={.149} length={.072} color={suitSeam} />
       <group position={[0, .489, .012]} ref={part => { rig(1, part) }}>
@@ -587,11 +614,11 @@ export function Astronaut({ index, rig }: { index: number; rig: (slot: number, g
         </group>
       </group>)}
     </group>
-    {[-1, 1].map((side, limb) => <group key={side} position={[side * .126, .929, -.012]} ref={part => { rig(6 + limb, part) }}>
+    {[-1, 1].map((side, limb) => <group key={side} position={[side * .126, .929, -.012]} rotation={seated ? [-1.27,0,0] : undefined} ref={part => { rig(6 + limb, part) }}>
       <SuitSegment at={[0, -.207, 0]} radius={.104} length={.344} scale={[1, 1, .89]} />
       <Tube at={[0, -.295, .005]} radius={.105} length={.039} color={suitSeam} />
       <Plate at={[side * .077, -.2, .036]} size={[.066, .178, .105]} color="#9aa79d" finish="fabric" turn={[.11, .1, side * .085]} radius={.045} />
-      <group position={[0, -.427, .007]} ref={part => { rig(8 + limb, part) }}>
+      <group position={[0, -.427, .007]} rotation={seated ? [1.39,0,0] : undefined} ref={part => { rig(8 + limb, part) }}>
         <Ball at={[0, 0, .067]} radius={.106} color="#b0bacc" scale={[.91, .91, .48]} />
         <SuitSegment at={[0, -.179, .006]} radius={.087} length={.245} />
         <Plate at={[0, -.204, .081]} size={[.146, .192, .017]} radius={.027} color="#acb9c9" />
@@ -640,7 +667,7 @@ export function Connections({ powered }: Pick<WorldState, 'powered'>) {
 
 export function Lander({ ready }: { ready: boolean }) {
   const beacon = ready ? '#92f6c2' : '#f1ae70'
-  return <>
+  return <group scale={[1.2,1.045,1.22]}>
     <Tube at={[0, .76, 0]} radius={.72} end={.91} length={.6} color="#4d586d" />
     <Tube at={[0, 1.23, 0]} radius={1.01} end={.86} length={.49} color="#9f733e" finish="foil" />
     <Tube at={[0, 2.18, 0]} radius={1.39} end={1.03} length={1.65} color="#d9d4c1" finish="paint" />
@@ -673,7 +700,14 @@ export function Lander({ ready }: { ready: boolean }) {
         <Fittings shape="hex" pieces={[-.324, .324].flatMap(x => [-.186, .186].map(y => ({ at: [x, y, .069], size: [.045, .022, .045], turn: [Math.PI / 2, 0, 0] })))} />
       </group>
     </group>)}
+    <group rotation={[0, Math.PI / 2, 0]}>
+      {[-.48,0,.48].map((x,i)=><group key={x} position={[x,2.61,1.32]} rotation={[0,x*.44,0]}>
+        <Tube at={[0,0,0]} radius={i===1?.223:.183} length={.095} turn={[Math.PI/2,0,0]} finish="alloy" color="#9caeb1" />
+        <Tube at={[0,0,.057]} radius={i===1?.172:.138} length={.018} turn={[Math.PI/2,0,0]} color="#0c2530" />
+      </group>)}
+    </group>
     <group rotation={[0, -Math.PI / 2, 0]}>
+      <MissionBadge at={[.39,2.13,1.32]} size={.24} />
       <Plate at={[0, 1.86, 1.26]} size={[.79, 1.13, .19]} color="#657992" />
       <Plate at={[0, 1.872, 1.369]} size={[.58, .91, .045]} color="#becbdd" />
       <Decal at={[0, 2.05, 1.401]} title="CREW HATCH" size={[.42, .15]} />
@@ -689,7 +723,7 @@ export function Lander({ ready }: { ready: boolean }) {
       <Ball at={[0, 3.703, 1.03]} radius={.09} color="#ae9a6a" />
       <Decal at={[0, 1.916, 1.194]} size={[.59, .19]} title="LF–01" accent="#386366" />
     </group>
-  </>
+  </group>
 }
 
 export function SurfaceEquipment({ powered }: { powered: boolean }) {
@@ -727,4 +761,13 @@ export function SurfaceEquipment({ powered }: { powered: boolean }) {
       <Ball at={[0, 1.47, 0]} radius={.083} color={powered ? '#b2e8f6' : dark} glow={powered ? '#7adef5' : undefined} />
     </group>
   </>
+}
+
+export function MissionBadge({ at, size, turn }: { at: Position; size: number; turn?: Position }) {
+  return <group position={at} rotation={turn}>
+    <mesh><circleGeometry args={[size*.5,32]} /><meshStandardMaterial color="#305360" polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} /></mesh>
+    <mesh position={[0,0,.007]}><ringGeometry args={[size*.406,size*.447,36]} /><meshBasicMaterial color="#ebc98e" /></mesh>
+    <mesh position={[0,-size*.05,.012]} rotation={[0,0,Math.PI*.13]}><circleGeometry args={[size*.23,3]} /><meshBasicMaterial color="#d4eee8" /></mesh>
+    <mesh position={[size*.111,size*.22,.013]}><circleGeometry args={[size*.046,12]} /><meshBasicMaterial color="#ebc98e" /></mesh>
+  </group>
 }

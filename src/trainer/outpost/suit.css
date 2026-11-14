@@ -234,3 +234,6 @@
 .avionics-body .avionics-feedback { margin-top: 11px; color: #9ff2ce; font-weight: 700; }
 .avionics-body > small { display: block; margin-top: 3px; color: #b5d3d4; }
 .avionics-console :focus-visible { outline-color: #adf6e1; outline-offset: -2px; }
+.pointer-lock{position:absolute;left:20px;top:101px;z-index:5}.pointer-lock button{background:#13283bdc;color:#ecf4fb;border:1px solid #7b9eb1;padding:5px 8px;border-radius:4px;font-size:11px}.pointer-lock button:hover{background:#2b455a}@media(pointer:coarse){.pointer-lock{display:none}}
+
+.avionics-telemetry{display:flex;justify-content:space-between;gap:12px;padding:6px 8px;background:#28423e;border:1px solid #52726a;color:#bad5ca;font-size:11px;margin-top:7px}.avionics-telemetry strong{color:#dcf1dd;font-variant-numeric:tabular-nums}

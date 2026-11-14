@@ -5,9 +5,9 @@ import type { Station } from './views'
 import { isRoom } from './helmet'
 import type { Room } from './helmet'
 
-export default function StationAccess({ station, room, taskReady, onClose, onEnter, onExit, onTask, onBriefing, onSound, hint }: {
-  station: Station; room: Room | null; taskReady: boolean; onClose: () => void; onEnter: (room: Room) => void
-  hint?: { name: string; line: string }; onSound: () => void; onExit: () => void; onTask: () => void; onBriefing: () => void
+export default function StationAccess({ station, room, onClose, onEnter, onExit, onBriefing, onSound, hint }: {
+  station: Station; room: Room | null; onClose: () => void; onEnter: (room: Room) => void
+  hint?: { name: string; line: string }; onSound: () => void; onExit: () => void; onBriefing: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [authorized, setAuthorized] = useState(false)
@@ -32,8 +32,7 @@ export default function StationAccess({ station, room, taskReady, onClose, onEnt
           ? <button className="primary-button" onClick={() => onEnter(station)}>Enter {station} <ArrowRight size={16} /></button>
           : <button className="primary-button" onClick={() => { onSound(); setAuthorized(true) }}><Fingerprint size={17} /> Scan suit ID</button>)}
         {room && <button className="primary-button" onClick={onExit}>Exit to surface <ArrowRight size={16} /></button>}
-        {taskReady && <button className="secondary-button" onClick={onTask}>{station === 'lander' ? 'Route backup power' : 'Open equipment task'}</button>}
-        <button className="secondary-button" onClick={onBriefing}>Open mission tablet</button>
+        <button className="secondary-button" onClick={onBriefing}>Open station on watch</button>
       </div>
     </div>
   </dialog>

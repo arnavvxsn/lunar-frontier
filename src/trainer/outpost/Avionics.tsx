@@ -30,6 +30,7 @@ export default function Avionics({ ready, onReady, onBack, onSound }: {
     <div className="avionics-body">
       <h2 id="avionics-title">Route backup power</h2>
       <p>{ready ? 'Instrument bus is powered. Cabin essentials are online.' : 'Trace power from the battery to the main bus, then to the cabin.'}</p>
+      <div className="avionics-telemetry"><span>Power bus <strong>{count===0?'ISOLATED':count===1?'RESERVE':count===2?'DISTRIBUTING':'ONLINE'}</strong></span><span>Circuits <strong>{count} / {steps.length}</strong></span></div>
       <ol className="avionics-bus">
         {steps.map((step, index) => <li key={step.id}>
           <button type="button" disabled={index < count} onClick={() => connect(index)}>

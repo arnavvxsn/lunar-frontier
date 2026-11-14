@@ -260,3 +260,4 @@
   .site-header nav { gap: 2px; }
   .site-header .nav-button { width: 38px; }
 }
+.arrival-in::before{content:'';position:absolute;inset:0;z-index:2;background:#020810;pointer-events:none;animation:arrival-reveal .75s ease both}@keyframes arrival-reveal{from{opacity:1}to{opacity:0}}@media(prefers-reduced-motion:reduce){.arrival-in::before{animation:none;opacity:0}}

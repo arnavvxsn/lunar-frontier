@@ -7,15 +7,18 @@ import './tasks.css'
 
 type Status = 'playing' | 'complete'
 
-export default function StationTask({ task, alreadyComplete, onComplete, onClose, onSound }: {
+export default function StationTask({ task, alreadyComplete, onComplete, onClose, onSound, reward = `+${TASK_POWER_SAVINGS} power in this shift’s forecast` }: {
   onSound?: (kind: 'scan' | 'accept') => void
-  task: Task; alreadyComplete: boolean; onComplete: () => void; onClose: () => void
+  reward?: string; task: Task; alreadyComplete: boolean; onComplete: () => void; onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const [value, setValue] = useState(task.kind === 'aim' ? task.start : 0)
   const [switches, setSwitches] = useState<ReadonlySet<number>>(() => new Set())
   const [sequence, setSequence] = useState<number[]>([])
+  const [channel,setChannel] = useState<number | null>(null)
+  const [sorted,setSorted] = useState<Record<number,boolean>>({})
+  const [rock,setRock] = useState<number | null>(null)
   const [cell, setCell] = useState(0)
   const [feedback, setFeedback] = useState('')
   const [status, setStatus] = useState<Status>(alreadyComplete ? 'complete' : 'playing')
@@ -35,13 +38,18 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
   function submit() {
     const ready = task.kind === 'aim' ? value === task.target
       : task.kind === 'switches' ? task.switches.every((item, index) => switches.has(index) === item.target)
-        : task.kind === 'sequence' ? sequence.length === task.order.length : cell === task.goal
+        : task.kind === 'sequence' ? sequence.length === task.order.length
+          : task.kind === 'samples' ? rock !== null && task.rocks[rock].clean
+            : task.kind === 'signal' ? channel !== null && task.channels[channel].pulses.every((pulse,i)=>pulse===task.cadence[i])
+              : task.kind === 'sort' ? task.batches.every((batch,i)=>sorted[i]===batch.keep) : cell === task.goal
 
     if (!ready) {
       const clue = task.kind === 'aim' ? (value < task.target ? 'Go a little higher.' : 'Go a little lower.')
         : task.kind === 'switches' ? 'Check the instruction and try changing a switch.'
-          : task.kind === 'sequence' ? 'Connect all three parts in the order shown in the instructions.'
-            : 'Guide the crew all the way to the shelter.'
+          : task.kind === 'sequence' ? 'Connect every part in the order shown above.'
+            : task.kind === 'sort' ? 'Sort every batch. Only ice and ice-bearing regolith go into the water collector.'
+              : task.kind === 'signal' ? 'Check the order and height of every pulse.'
+                : task.kind === 'samples' ? 'Read the inspection notes and match the item to your objective.' : 'Reach the marked finish first.'
       setFeedback(clue)
       return
     }
@@ -58,7 +66,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
       setSequence(previous => [...previous, index])
       setFeedback('')
     } else {
-      setFeedback(sequence.length === 0 ? 'Start with the water supply.' : 'Follow the flow from the part you just connected.')
+      setFeedback(`Next step: ${task.steps[task.order[sequence.length]]}.`)
     }
   }
 
@@ -66,7 +74,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
     if (task.kind !== 'route' || index === cell) return
     const neighbors = Math.abs(index % 4 - cell % 4) + Math.abs(Math.floor(index / 4) - Math.floor(cell / 4)) === 1
     if (!neighbors || task.blocked.includes(index)) {
-      setFeedback(!neighbors ? 'Move to a square directly next to the crew.' : 'That square is exposed. Follow the covered tiles.')
+      setFeedback(!neighbors ? 'Move to a square directly next to the crew.' : 'That square is unsafe. Follow the marked route.')
       return
     }
     setFeedback('')
@@ -90,7 +98,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
 
       {status === 'complete' ? <div className="task-complete">
         <Check size={22} aria-hidden="true" />
-        <div><strong>{task.title}</strong><p>{task.result}</p><strong>+{TASK_POWER_SAVINGS} power in this shift’s forecast</strong></div>
+        <div><strong>{task.title}</strong><p>{task.result}</p><strong>{reward}</strong></div>
       </div> : <>
         <p className="task-instruction">{task.instruction}</p>
         <div className={`task-console task-${task.kind}`}>
@@ -131,8 +139,19 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
           {task.kind === 'sequence' && task.steps.map((name, index) => <button key={name} type="button" className="task-control" disabled={sequence.includes(index)} onClick={() => step(index)}>
             <span><strong>{name}</strong></span><span className="task-indicator">{sequence.includes(index) ? `Step ${sequence.indexOf(index) + 1}` : 'Connect'}</span>
           </button>)}
+          {task.kind === 'sort' && task.batches.map((batch,i)=><div className="task-sorting" key={batch.label}>
+            <strong>{batch.label}</strong><div><button type="button" aria-label={`Collect ${batch.label}`} aria-pressed={sorted[i]===true} onClick={()=>{setSorted({...sorted,[i]:true});setFeedback('')}}>Collect</button>
+            <button type="button" aria-label={`Discard ${batch.label}`} aria-pressed={sorted[i]===false} onClick={()=>{setSorted({...sorted,[i]:false});setFeedback('')}}>Discard</button></div>
+          </div>)}
+          {task.kind === 'signal' && <div className="task-signals"><div className="signal-reference"><strong>Sent from Shackleton</strong><Pulse pulses={task.cadence}/></div>
+            {task.channels.map((item,i)=><button key={item.name} type="button" className="task-control" aria-pressed={channel===i} onClick={()=>{setChannel(i);setFeedback('');onSound?.('scan')}}><strong>{item.name}</strong><Pulse pulses={item.pulses}/></button>)}
+          </div>}
+          {task.kind === 'samples' && <>
+            <div className="task-samples" role="group" aria-label="Items to inspect">{task.rocks.map((item,index)=><button type="button" key={item.label} className="task-control" aria-pressed={rock===index} onClick={()=>{setRock(index);setFeedback('');onSound?.('scan')}}><span className={`sample-silhouette sample-shape-${index}`} aria-hidden="true"/><strong>{item.label}</strong></button>)}</div>
+            <p role="status">{rock===null?'Choose an item to inspect.':task.rocks[rock].reading}</p>
+          </>}
           {task.kind === 'route' && <>
-            <div className="task-route" role="group" aria-label="Shelter route">
+            <div className="task-route" role="group" aria-label="Task route">
               {task.cells.map((name, index) => <button key={index} type="button" className={task.blocked.includes(index) ? 'exposed' : ''}
                 aria-label={`Row ${Math.floor(index / 4) + 1}, column ${index % 4 + 1}, ${name}${cell === index ? ', crew here' : ''}`}
                 aria-current={cell === index ? 'location' : undefined} onClick={() => move(index)}>
@@ -140,7 +159,7 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
                 {name}
               </button>)}
             </div>
-            <p className="task-coordinate" role="status">Crew position · Row {Math.floor(cell / 4) + 1}, column {cell % 4 + 1}</p>
+            <p className="task-coordinate" role="status">Position · Row {Math.floor(cell / 4) + 1}, column {cell % 4 + 1}</p>
           </>}
         </div>
         <p className="task-feedback" role="status">{feedback}</p>
@@ -156,11 +175,15 @@ export default function StationTask({ task, alreadyComplete, onComplete, onClose
       </details>
 
       <div className="task-footer">
-        {status === 'playing' && <span>Complete the training check to save {TASK_POWER_SAVINGS} power this shift.</span>}
+        {status === 'playing' && <span>{reward}</span>}
         {status === 'complete'
           ? <button className="primary-button" onClick={onClose}>Return to the mission <ArrowRight size={17} aria-hidden="true" /></button>
-          : <button className="primary-button" onClick={submit}>Check setup <Check size={17} aria-hidden="true" /></button>}
+          : <button className="primary-button" onClick={submit}>{task.kind==='samples'?'Collect item':'Check setup'} <Check size={17} aria-hidden="true" /></button>}
       </div>
     </div>
   </dialog>
+}
+
+function Pulse({ pulses }: { pulses: readonly number[] }) {
+  return <span className="task-pulse" aria-label={pulses.join(', ')}>{pulses.map((pulse,i)=><i key={i} style={{height:pulse*9}}/>)}</span>
 }

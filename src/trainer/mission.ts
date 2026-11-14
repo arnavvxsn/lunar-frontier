@@ -3,6 +3,7 @@ import type { RadarState } from './impact/defense'
 
 import { weatherArchive } from './weather/archive'
 import type { SolarRecord, WeatherId } from './weather/archive'
+import type { Difficulty } from './weather/clock'
 
 export const TARGET_SAMPLES = 3
 export const TASK_POWER_SAVINGS = 3
@@ -33,7 +34,7 @@ export type ActionId =
   | 'charge' | 'oxygen' | 'rover'
   | 'reinforce' | 'save' | 'fill'
   | 'grow' | 'lab' | 'standby'
-  | 'shelter' | 'inside' | 'outside'
+  | 'shelter' | 'inside' | 'outside' | 'late'
   | 'fix' | 'backup' | 'analyze'
   | 'full' | 'compact' | 'essentials'
 
@@ -75,6 +76,8 @@ type Scenario = {
   particleDate: string
   stormPower: number
   extraExposure: number
+  warningSeconds?: number
+  radioCost?: number
   event?: WeatherId
 }
 
@@ -83,14 +86,19 @@ function archiveScenario(id: WeatherId): Scenario {
   const order: ShiftId[] = ['sunlight', 'prepare', 'crops', 'repair', 'radio']
   order.splice(event.alertShift, 0, 'storm')
   return { id, title: event.title, description: event.brief, order, power: event.power, oxygen: event.oxygen,
-    particleDate: event.date, stormPower: event.stormPower, extraExposure: event.exposure, event: id }
+    particleDate: event.date, stormPower: event.stormPower, extraExposure: event.exposure, warningSeconds: event.seconds, radioCost: event.radioCost, event: id }
 }
 
 export const scenarios: Record<ScenarioId, Scenario> = {
-  gannon: archiveScenario('gannon'),
-  september: archiveScenario('september'),
-  march91: archiveScenario('march91'),
   apollo: archiveScenario('apollo'),
+  quebec: archiveScenario('quebec'),
+  march91: archiveScenario('march91'),
+  halloween: archiveScenario('halloween'),
+  stereo: archiveScenario('stereo'),
+  september: archiveScenario('september'),
+  crossworld: archiveScenario('crossworld'),
+  gannon: archiveScenario('gannon'),
+  carrington: archiveScenario('carrington'),
   'first-light': {
     id: 'first-light', title: 'First light', description: 'Get the outpost running before a solar storm.',
     order: ['sunlight', 'prepare', 'crops', 'storm', 'repair', 'radio'],
@@ -198,6 +206,7 @@ export const shifts: Record<ShiftId, Shift> = {
 
 export type Mission = {
   scenario: ScenarioId
+  difficulty: Difficulty
   resources: Record<Resource, number>
   samples: number
   sent: number
@@ -225,13 +234,21 @@ export type Outcome = {
   taskSavings: number
   landerSupport: number
   impactNotes?: string[]
-  status: 'active' | 'success' | 'partial' | 'aborted'
+  status: 'active' | 'success' | 'partial' | 'aborted' | 'lost'
+  lostCrew: number
   alert?: string
 }
 
-export function startMission(scenario: ScenarioId, observation?: { record: SolarRecord; fromApi: boolean }): Mission {
+export function startMission(scenario: ScenarioId, observation?: { record: SolarRecord; fromApi: boolean }, difficulty: Difficulty = 'training'): Mission {
   const { power, oxygen } = scenarios[scenario]
-  return { scenario, record: observation?.record, recordFromApi: observation?.fromApi, resources: { power, oxygen, safety: 78 }, samples: 0, sent: 0, shield: false, crop: false, landerReady: false, tasks: [], log: [] }
+  const hard = difficulty === 'commander'
+  return { scenario, difficulty, record: observation?.record, recordFromApi: observation?.fromApi, resources: { power: power - (hard ? 6 : 0), oxygen: oxygen - (hard ? 4 : 0), safety: hard ? 74 : 78 }, samples: 0, sent: 0, shield: false, crop: false, landerReady: false, tasks: [], log: [] }
+}
+
+export function warningSeconds(mission: Mission) {
+  if (mission.difficulty === 'training') return 0
+  const base = scenarios[mission.scenario].warningSeconds ?? 70
+  return mission.difficulty === 'commander' ? Math.round(base * .63) : base
 }
 
 export function currentShift(mission: Mission): Shift {
@@ -248,10 +265,11 @@ export function completeTask(mission: Mission, shift: ShiftId): Mission {
 
 export function baseBudget(mission: Mission, shift: Shift) {
   const cropSavings = shift.id === 'repair' && mission.crop ? 18 : 0
-  const power = shift.id === 'storm' ? scenarios[mission.scenario].stormPower : shift.power
+  const scenario = scenarios[mission.scenario]
+  const power = shift.id === 'storm' ? scenario.stormPower : shift.id === 'radio' ? shift.power - (scenario.radioCost ?? 0) : shift.power
   const taskSavings = mission.tasks.includes(shift.id) ? TASK_POWER_SAVINGS : 0
   const landerSupport = shift.id === 'storm' && mission.landerReady ? LANDER_STORM_SUPPORT : 0
-  return { power: power + cropSavings + taskSavings + landerSupport, oxygen: -12, cropSavings, taskSavings, landerSupport }
+  return { power: power + cropSavings + taskSavings + landerSupport, oxygen: mission.difficulty === 'commander' && shift.id === 'storm' ? -14 : -12, cropSavings, taskSavings, landerSupport }
 }
 
 function clamp(value: number) {
@@ -261,13 +279,14 @@ function clamp(value: number) {
 export function forecast(mission: Mission, shift: Shift, choice: Choice): Outcome {
   const base = baseBudget(mission, shift)
   const exposure = choice.exposure?.[mission.shield ? 1 : 0] ?? 0
+  const difficultyPenalty = shift.id === 'storm' && choice.id !== 'shelter' ? mission.difficulty === 'commander' ? 10 : mission.difficulty === 'mission' ? 5 : 0 : 0
   const stormPenalty = exposure > 0 && choice.id !== 'shelter' ? scenarios[mission.scenario].extraExposure : 0
   const effect = mission.radar ? resolveRadar(mission.radar, mission.log.length) : null
   const cropLost = effect?.damage.includes('greenhouse') ?? false
   const resources = {
     power: clamp(mission.resources.power + base.power + choice.power - (effect?.power ?? 0) - (cropLost ? base.cropSavings : 0)),
     oxygen: clamp(mission.resources.oxygen + base.oxygen + (choice.oxygen ?? 0) - (effect?.oxygen ?? 0)),
-    safety: clamp(mission.resources.safety - exposure - stormPenalty - (effect?.safety ?? 0)),
+    safety: clamp(mission.resources.safety - exposure - stormPenalty - difficultyPenalty - (effect?.safety ?? 0)),
   }
   const delta = {
     power: resources.power - mission.resources.power,
@@ -276,28 +295,35 @@ export function forecast(mission: Mission, shift: Shift, choice: Choice): Outcom
   }
   const roverRun = choice.id === 'rover' || choice.id === 'outside'
   const samples = Math.max(0, (choice.samples ?? 0) - (roverRun ? effect?.samplesLost ?? 0 : 0))
-  const alert = resources.power === 0 ? 'The battery ran out. The crew switched to emergency backup.'
-    : resources.oxygen === 0 ? 'The air tanks ran out. The crew switched to emergency air.'
-      : resources.safety === 0 ? 'Crew exposure hit the training limit. Mission Control recalled the crew.'
-        : undefined
+  const training = mission.difficulty === 'training'
+  const lostCrew = training ? 0 : resources.oxygen === 0 ? 4 : resources.safety === 0 ? (choice.id === 'late' || choice.id === 'outside' ? 2 : 1) : 0
+  const alert = lostCrew > 0 ? resources.oxygen === 0 ? 'The air reserves ran out before the crew could recover. All four astronauts were lost.'
+    : `The crew’s simulated exposure limit was exceeded. ${lostCrew === 1 ? 'One astronaut was' : 'Two astronauts were'} lost. Mission ended.`
+    : resources.power === 0 ? 'The battery ran out. The crew switched to emergency backup and ended the mission.'
+      : resources.oxygen === 0 ? 'The air tanks ran out. The crew switched to emergency air.'
+        : resources.safety === 0 ? 'Crew exposure hit the training limit. Mission Control recalled the crew.' : undefined
   const sent = alert || !choice.send ? 0 : choice.send === 'essentials' ? Math.min(2, mission.samples) : mission.samples
-  const status: Outcome['status'] = alert ? 'aborted' : !choice.send ? 'active' : sent >= TARGET_SAMPLES ? 'success' : 'partial'
+  const status: Outcome['status'] = lostCrew ? 'lost' : alert ? 'aborted' : !choice.send ? 'active' : sent >= TARGET_SAMPLES ? 'success' : 'partial'
 
   return {
     shift: shift.id, choice: choice.id, title: choice.title,
     message: alert ?? (choice.send && sent === 0 ? 'Earth received the crew’s status. There were no research samples on board to send.' : choice.outcome),
     resources, delta, samples: alert ? 0 : samples, sent,
     shield: choice.reinforce ?? false, crop: !!choice.grow && !cropLost,
-    taskSavings: base.taskSavings, landerSupport: base.landerSupport, impactNotes: effect?.notes, status, alert,
+    taskSavings: base.taskSavings, landerSupport: base.landerSupport, impactNotes: effect?.notes, status, lostCrew, alert,
   }
 }
+
+const lateShelter: Choice = { id: 'late', icon: 'shield', title: 'Emergency evacuation', description: '',
+  outcome: 'The storm arrived before the crew had sealed the shelter. They reached cover, but the delay cost crew safety and supplies.',
+  power: -15, oxygen: -5, exposure: [38, 24] }
 
 export function commitChoice(mission: Mission, choiceId: string): Mission {
   const latest = mission.log.at(-1)
   if (latest && latest.status !== 'active') return mission
 
   const shift = currentShift(mission)
-  const choice = shift.choices.find(option => option.id === choiceId)
+  const choice = choiceId === 'late' && shift.id === 'storm' && warningSeconds(mission) > 0 ? lateShelter : shift.choices.find(option => option.id === choiceId)
   if (!choice) return mission
 
   const outcome = forecast(mission, shift, choice)

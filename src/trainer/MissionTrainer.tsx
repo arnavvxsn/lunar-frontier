@@ -6,13 +6,28 @@ import {
 } from 'lucide-react'
 import {
   baseBudget, commitChoice, completeTask, currentShift, forecast, LANDER_STORM_SUPPORT, scenarios, shifts, SIGNAL_DELAY_MS,
-  sources, startMission, TARGET_SAMPLES, TASK_POWER_SAVINGS,
+  sources, startMission, TARGET_SAMPLES, TASK_POWER_SAVINGS, warningSeconds,
 } from './mission'
 import type { IconId, Mission, Outcome, ScenarioId, Source } from './mission'
 import './trainer.css'
 import OutpostViewer from './outpost/OutpostViewer'
-import Tablet from './Tablet'
+import WristWatch from './WristWatch'
 import TitleScreen from './TitleScreen'
+import { exitSpeed, newRover, repairJobs, roverSeats } from './rover/drive'
+import type { RepairJob, RoverState } from './rover/drive'
+import type { RoverRuntime } from './rover/RoverWorld'
+import CrewConnection from './rover/CrewConnection'
+import { useCrewLink } from './rover/crewLink'
+import { RepairControls, SeatList } from './rover/RoverUI'
+import { stations } from './outpost/views'
+import type { Station } from './outpost/views'
+import { operations } from './operations'
+import type { Operation } from './operations'
+import { crewHints } from './outpost/crewHints'
+import type { Chapter } from './TitleScreen'
+import Apollo from './apollo/Apollo'
+import type { Dispatch } from './outpost/Dispatch'
+import { TabletStormTime } from './outpost/Dispatch'
 import './game-screen.css'
 import ShiftRecap from './ShiftRecap'
 import { outcomeCue } from './outpost/views'
@@ -26,7 +41,7 @@ import type { Impact } from './impact/physics'
 import { useMissionAudio } from './outpost/sound'
 import { archiveRecord, eventTime, weatherArchive } from './weather/archive'
 import type { SolarRecord } from './weather/archive'
-import { fieldData, tasks } from './tasks/catalog'
+import { fieldTasks, fieldData, tasks, habitatTask, recorderTask } from './tasks/catalog'
 
 const icons: Record<IconId, typeof Moon> = {
   battery: BatteryCharging, wind: Wind, rover: Truck, shield: Shield,
@@ -39,9 +54,9 @@ const resources = [
   { id: 'safety', label: 'Crew safety', icon: Shield },
 ] as const
 
-type Panel = 'science' | 'help' | 'log' | 'missions' | 'field'
+type Panel = 'work' | 'science' | 'help' | 'log' | 'missions' | 'field'
 const panelTitles: Record<Panel, string> = {
-  help: 'How to play', science: 'The science behind the mission', log: 'Mission log', missions: 'Choose a mission', field: 'NASA field data',
+  work: 'Station tasks', help: 'How to play', science: 'The science behind the mission', log: 'Mission log', missions: 'Choose a mission', field: 'NASA field data',
 }
 
 const formatChange = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0'
@@ -129,23 +144,65 @@ function replayHint(mission: Mission, outcome: Outcome) {
   if (outcome.status === 'partial') return mission.samples >= TARGET_SAMPLES
     ? 'The short check-in can carry at most two samples. Save enough power for a full or compressed report.'
     : 'Try making room in your power budget for the rover or rock lab before the Earth call.'
-  if (outcome.status !== 'aborted') return null
-  if (mission.resources.power === 0) return 'Try banking more power in sunlight or choosing a lower-power job in shadow.'
+  if (!outcome.alert) return null
   if (mission.resources.oxygen === 0) return 'Try filling the air tanks earlier or choosing a faster upload.'
+  if (mission.resources.power === 0) return 'Try banking more power in sunlight or choosing a lower-power job in shadow.'
   return 'Try reinforcing the shelter ahead of the alert and keeping the crew inside during the storm.'
 }
 
-function MissionTrainer() {
-  const [scenario, setScenario] = useState<ScenarioId>('gannon')
-  const [run, setRun] = useState<Mission | null>(null)
-  if (!run) return <TitleScreen scenario={scenario} onSelect={setScenario} onStart={observation => setRun(startMission(scenario, observation))} />
-  return <Game initialMission={run} onTitle={() => setRun(null)} />
+function outcomeFilm(result: Outcome) {
+  const cue = outcomeCue(result)
+  if (result.lostCrew) return { kind: 'loss', station: cue.station, kicker: 'Mission Control · emergency', title: 'Crew lost', message: result.message } satisfies Dispatch
+  if (result.status === 'aborted') return { kind: 'loss', station: cue.station, kicker: 'Mission Control · emergency', title: 'Mission recalled', message: result.message } satisfies Dispatch
+  if (result.shift === 'storm') return { kind: 'storm', station: cue.station, kicker: 'Shackleton · particle front', title: result.choice === 'late' ? 'The storm got here first.' : result.choice === 'shelter' ? 'Seal the shelter.' : 'The particle front is here.', message: result.message } satisfies Dispatch
+  if (result.shift === 'radio') return { kind: 'contact', station: 'radio', kicker: 'Shackleton to Earth', title: 'Signal received.', message: result.message } satisfies Dispatch
+  return { kind: 'action', station: cue.station, kicker: `Shackleton · ${shifts[result.shift].title}`, title: result.title, message: result.message } satisfies Dispatch
 }
 
-function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: () => void }) {
+function taskMatches(station: Station, task: { station: Station } | null) { return task?.station===station }
+
+function GarageWork({ status, riding, passengers, repaired, repair, setRepair, board, togglePassenger, restore, near }: {
+  status: RoverState; riding: number | null; passengers: number[]; repaired: RepairJob[]; repair: RepairJob | null;
+  setRepair: (job: RepairJob | null) => void; board: (seat: number) => void; togglePassenger: (seat:number)=>void; restore:(job:RepairJob)=>void; near:boolean
+}) {
+  const stopped = Math.abs(status.speed)<=exitSpeed && !status.airborne
+  const access = (near || riding!==null) && stopped
+  const damage = status.health
+  return <>
+    {near && stopped && riding===null && <article><h4>Board rover</h4><div className="repair-options">{roverSeats.map((seat,index)=><button key={seat} className="secondary-button" disabled={passengers.includes(index)} onClick={()=>board(index)}>{index===0?'Take driver seat':`Ride ${seat.toLowerCase()}`}</button>)}</div></article>}
+    {access && <article><h4>Crew seating</h4><p>Seat your four astronaut crewmates for the drive.</p><div className="repair-options">{roverSeats.slice(1).map((seat,i)=><button className="secondary-button" key={seat} disabled={riding===i+1} aria-pressed={passengers.includes(i+1)} onClick={()=>togglePassenger(i+1)}>{passengers.includes(i+1)?'Unseat':'Seat'} {seat.toLowerCase()}</button>)}</div></article>}
+    <article><h4>Repairs</h4>{damage===100 && !repair && <p>Rover systems healthy.</p>}
+      {!stopped && <p>Come to a stop before opening a repair panel.</p>}
+      {repair && <RepairControls key={repair} job={repair} onComplete={()=>restore(repair)}/>}
+      {damage<100 && <div className="repair-options">{repairJobs.filter((job,i)=>damage<=job.threshold || i===0 || repaired.length>0).map(job=><button key={job.id} className="secondary-button" disabled={!access || repair===job.id || repaired.includes(job.id)} onClick={()=>setRepair(job.id)}>{job.title}{repaired.includes(job.id)?' · serviced':''}</button>)}</div>}
+    </article>
+  </>
+}
+
+function MissionTrainer() {
+  const [chapter, setChapter] = useState<Chapter>('eagle')
+  const [prologue, setPrologue] = useState(false)
+  const [operation, setOperation] = useState<Operation | null>(null)
+  const [run, setRun] = useState<Mission | null>(null)
+  if (prologue) return <Apollo onBack={() => setPrologue(false)} onContinue={() => {
+    setPrologue(false)
+    setChapter('apollo')
+    setRun(startMission('apollo', undefined, 'mission'))
+  }} />
+  if (!run) return <TitleScreen onOperation={mode => { setOperation(mode); setRun(startMission('first-light')) }} chapter={chapter} onSelect={setChapter} onStart={(difficulty, observation) => {
+    if (chapter === 'eagle') setPrologue(true)
+    else setRun(startMission(chapter, observation, difficulty))
+  }} />
+  return <Game initialMission={run} operation={operation} onTitle={() => { setOperation(null); setRun(null) }} />
+}
+
+function Game({ initialMission, onTitle, operation }: { initialMission: Mission; onTitle: () => void; operation: Operation | null }) {
   const [mission, setMission] = useState(initialMission)
   const [arrival, setArrival] = useState(true)
   const finishArrival = useCallback(() => setArrival(false), [])
+  const [film, setFilm] = useState<Dispatch | null>(null)
+  const [deadline, setDeadline] = useState<number | null>(null)
+  const responding = useRef(false)
   const [viewerVersion, setViewerVersion] = useState(0)
   const [audioOn, setAudioOn] = useState(false)
   const play = useMissionAudio(audioOn)
@@ -159,9 +216,60 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
   const [incoming, setIncoming] = useState<Playback[]>([])
   const [impactOpen, setImpactOpen] = useState(false)
   const [sandboxCraters, setSandboxCraters] = useState<Impact[]>(readSandboxHistory)
-  const [taskOpen, setTaskOpen] = useState(false)
-  const openTask = useCallback(() => setTaskOpen(true), [])
+  const [taskOpen, setTaskOpen] = useState<'shift' | 'operation' | keyof typeof fieldTasks | null>(null)
+  const [operationStep, setOperationStep] = useState(0)
+  const [insideStation, setInsideStation] = useState<Station | null>(null)
+  const [workStation,setWorkStation] = useState<Station | null>(null)
+  const [fieldDone,setFieldDone] = useState<string[]>([])
+  const [repair,setRepair] = useState<RepairJob | null>(null)
+  const [repaired,setRepaired] = useState<RepairJob[]>([])
+  const cycle = useRef({ crash:0, fixed:new Set<RepairJob>() })
+  const [riding,setRiding] = useState<number | null>(null)
+  const [passengers,setPassengers] = useState<number[]>([])
+  const [onlineSeats,setOnlineSeats] = useState<number[]>([])
+  const [remoteDriver,setRemoteDriver] = useState(false)
+  const [linkedSeat,setLinkedSeat] = useState<number | null>(null)
+  const [visited,setVisited] = useState<string[]>([])
   const [panel, setPanel] = useState<Panel | null>(null)
+  const rover = useRef<RoverRuntime>({rig:newRover(),driving:false,remote:false,passengers:[],arrivalSites:new Set()})
+  const [roverStatus,setRoverStatus] = useState(newRover)
+  const onRoverUpdate = useCallback((status: RoverState) => {
+    if (cycle.current.crash!==status.crash) {
+      cycle.current={crash:status.crash,fixed:new Set()}
+      setRepaired([]);setRepair(null)
+    }
+    const sites=[...rover.current.arrivalSites]
+    setVisited(previous=>previous.length===sites.length?previous:sites)
+    setRoverStatus(previous=> previous.speed===status.speed && previous.health===status.health && previous.warm===status.warm && previous.crash===status.crash && previous.airborne===status.airborne && previous.x===status.x && previous.z===status.z && previous.direction===status.direction ? previous : status)
+  },[])
+  const link = useCrewLink((snapshot, seat) => {
+    const first = !rover.current.remote
+    if (first && (Math.abs(snapshot.rig.speed)>exitSpeed || snapshot.rig.airborne)) return
+    rover.current.remote = true; rover.current.rig = {...snapshot.rig}
+    rover.current.passengers = snapshot.passengers.filter(slot=>slot!==seat)
+    setRemoteDriver(snapshot.driving);setLinkedSeat(seat);setPassengers(snapshot.passengers.filter(slot=>slot!==seat))
+    if(first){setRiding(seat);setTabletOpen(false);setPanel(null)}
+  }, setOnlineSeats, job=>restore(job), () => {rover.current.remote=false;setRemoteDriver(false);setLinkedSeat(null)})
+  const {role: crewRole, send: sendCrewState, connected: crewConnected, tell: tellCrew} = link
+  useEffect(() => {
+    if (crewRole !== 'host') return
+    const send = () => sendCrewState({type:'state',rig:rover.current.rig,driving:rover.current.driving,passengers:rover.current.passengers})
+    const id=window.setInterval(send,110)
+    return ()=>window.clearInterval(id)
+  },[crewRole,sendCrewState])
+  useEffect(() => {
+    if (crewRole!=='guest' || !crewConnected || linkedSeat===null) return
+    tellCrew({type:'seat',riding:riding===linkedSeat})
+  },[crewRole,crewConnected,tellCrew,riding,linkedSeat])
+  useEffect(() => {
+    if (link.role==='guest') return
+    rover.current.passengers=[...new Set([...passengers,...onlineSeats])].filter(slot=>slot!==riding)
+  }, [passengers,onlineSeats,riding,link.role])
+  const [accessStation,setAccessStation]=useState<Station | null>(null)
+  const onStation = useCallback((station: Station, nearby = false) => {
+    setAccessStation(nearby ? station : null)
+    setWorkStation(station); setRepair(null); setPanel('work'); setTabletOpen(true)
+  },[])
   const headingRef = useRef<HTMLHeadingElement>(null)
   const viewerRef = useRef<HTMLElement>(null)
   const focusOnUpdate = useRef<'viewer' | 'briefing' | null>(null)
@@ -171,16 +279,25 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
   const observation: SolarRecord | undefined = mission.record ?? (scenario.event ? archiveRecord(scenario.event) ?? undefined : undefined)
   const stormSource = historical ? { title: historical.era, url: observation?.url ?? historical.source } : sources.particles
   const shift = currentShift(mission)
+  const warning = warningSeconds(mission)
   const latest = mission.log.at(-1)
   const finished = !reviewing && !!latest && latest.status !== 'active'
   const hint = finished && latest ? replayHint(mission, latest) : null
   const displayShift = reviewing && latest ? shifts[latest.shift] : shift
+  const displayLight = film?.kind === 'warning' || deadline !== null && !reviewing ? 'Sunlight' : displayShift.light
   const displayIndex = Math.min(mission.log.length - (reviewing ? 1 : 0), scenario.order.length - 1)
   const budget = baseBudget(mission, shift)
   const selected = shift.choices.find(option => option.id === choiceId)
   const projected = selected ? forecast(mission, shift, selected) : null
-  const task = !reviewing && !finished && !transmission ? tasks[shift.id] : null
-  const taskDone = mission.tasks.includes(shift.id)
+  const op = operation ? operations[operation] : null
+  const goal = op?.steps[operationStep]
+  const opTask = goal ? operation === 'survival'
+    ? [tasks.repair, tasks.crops, habitatTask][operationStep]
+    : [fieldTasks.drill, fieldTasks.ice, recorderTask][operationStep] : null
+  const task = op ? opTask : !reviewing && !finished && !transmission ? tasks[shift.id] : null
+  const chosenTask = taskOpen === 'operation' || taskOpen === 'shift' ? task : taskOpen ? fieldTasks[taskOpen] : null
+  const taskDone = !op && mission.tasks.includes(shift.id)
+  const buddyHint = goal?.instruction ?? (op ? op.summary : deadline ? 'Time is running. Recall the crew at the shelter or confirm an order in Briefing.' : crewHints[shift.id].line)
   const radarAlert = mission.radar && task ? alertAt(mission.log.length, mission.radar.seed) : null
 
   useEffect(() => { saveSandboxHistory(sandboxCraters) }, [sandboxCraters])
@@ -195,7 +312,7 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
 
   useEffect(() => {
     function openTablet(event: KeyboardEvent) {
-      if (arrival || event.defaultPrevented || event.code !== 'KeyT' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
+      if (arrival || film || event.defaultPrevented || event.code !== 'KeyT' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return
       const target = event.target
       if (target instanceof HTMLElement && target.closest('input, select, textarea, [contenteditable]')) return
       if (document.querySelector('dialog[open]:not(.mission-tablet)')) return
@@ -205,33 +322,77 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
     }
     window.addEventListener('keydown', openTablet)
     return () => window.removeEventListener('keydown', openTablet)
-  }, [arrival, play])
+  }, [arrival, film, play])
 
   useEffect(() => {
-    if (!reviewing || !latest || recap !== 'pending' || impactOpen || tabletOpen) return
+    if (!reviewing || !latest || recap !== 'pending' || film || impactOpen || tabletOpen) return
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!reduced && sceneState === 'loading') return
     const activity = outcomeCue(latest).activity
     const delay = reduced || sceneState === 'unavailable' ? 200 : incoming.length || activity === 'rover' || activity === 'shelter' ? 4900 : 3600
     const timer = window.setTimeout(() => setRecap('open'), delay)
     return () => window.clearTimeout(timer)
-  }, [reviewing, latest, recap, replay, sceneState, impactOpen, incoming.length, tabletOpen])
+  }, [reviewing, latest, recap, replay, sceneState, film, impactOpen, incoming.length, tabletOpen])
+
+  const finishFilm = useCallback(() => {
+    if (!film) return
+    setFilm(null)
+    if (film.kind === 'warning') {
+      responding.current = false
+      setDeadline(Date.now() + warning * 1000)
+      setTabletOpen(true)
+    } else {
+      setRecap('open')
+    }
+  }, [film, warning])
+
+  useEffect(() => {
+    if (!film || film.kind === 'warning') return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (reduced) return
+    const timer = window.setTimeout(finishFilm, film.kind === 'storm' || film.kind === 'loss' ? 6400 : 4700)
+    return () => window.clearTimeout(timer)
+  }, [film, finishFilm])
+
+  const commit = useCallback((choice: string) => {
+    const next = commitChoice(mission, choice)
+    if (next === mission) return
+    const result = next.log.at(-1)!
+    focusOnUpdate.current = 'viewer'
+    setDeadline(null)
+    setPanel(null)
+    setTabletOpen(false)
+    setTaskOpen(null)
+    setImpactOpen(false)
+    setMission(next)
+    setReviewing(true)
+    setRecap('pending')
+    setChoiceId(null)
+    setTransmission(null)
+    if (warning) setFilm(outcomeFilm(result))
+  }, [mission, warning])
+
+  useEffect(() => {
+    if (deadline === null) return
+    const expire = () => {
+      if (responding.current || Date.now() < deadline) return
+      responding.current = true
+      play('radio')
+      commit('late')
+    }
+    const timer = window.setTimeout(expire, Math.max(0, deadline - Date.now()))
+    document.addEventListener('visibilitychange', expire)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', expire) }
+  }, [deadline, commit, play])
 
   useEffect(() => {
     if (!transmission) return
     const timeout = window.setTimeout(() => {
-      if (transmission.phase === 'request') {
-        setTransmission({ choice: transmission.choice, phase: 'report' })
-        return
-      }
-      setMission(previous => commitChoice(previous, transmission.choice))
-      setReviewing(true)
-      setRecap('pending')
-      setChoiceId(null)
-      setTransmission(null)
+      if (transmission.phase === 'request') setTransmission({ choice: transmission.choice, phase: 'report' })
+      else commit(transmission.choice)
     }, SIGNAL_DELAY_MS)
     return () => window.clearTimeout(timeout)
-  }, [transmission])
+  }, [transmission, commit])
 
   function openPanel(next: Panel) {
     setTabletOpen(true)
@@ -249,41 +410,81 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
     focusOnUpdate.current = 'briefing'
     const entry = scenarios[id].event
     const record = entry ? archiveRecord(entry) : null
-    const fresh = startMission(id, record ? { record, fromApi: false } : undefined)
+    const observation = id === mission.scenario && mission.record ? { record: mission.record, fromApi: !!mission.recordFromApi }
+      : record ? { record, fromApi: false } : undefined
+    const fresh = startMission(id, observation, entry ? mission.difficulty : 'training')
     setViewerVersion(value => value + 1)
     setSceneState('loading')
     setArrival(true)
+    setFilm(null)
+    setDeadline(null)
+    setAccessStation(null)
+    link.reset();setLinkedSeat(null);setVisited([]);setRiding(null);setPassengers([]);setFieldDone([]);setRepaired([]);setRepair(null)
+    cycle.current={crash:0,fixed:new Set()}
+    rover.current = {rig:newRover(),driving:false,remote:false,passengers:[],arrivalSites:new Set()};setRoverStatus(newRover())
+    responding.current = false
     setMission(impactDefense ? { ...fresh, radar: startRadar(Math.floor(Math.random() * 10000)) } : fresh)
     setChoiceId(null)
     setReviewing(false)
     setRecap('dismissed')
     setTransmission(null)
-    setTaskOpen(false)
+    setTaskOpen(null)
     setImpactOpen(false)
     setIncoming([])
   }
 
-  function confirmChoice() {
-    if (!selected || reviewing || finished || transmission || taskOpen) return
+  function board(seat: number) {
+    const car=rover.current.rig
+    if (Math.abs(car.speed)>exitSpeed || car.airborne || riding!==null || onlineSeats.includes(seat) || linkedSeat!==null && seat!==linkedSeat) return
+    const crew=passengers.filter(slot=>slot!==seat)
+    setPassengers(crew);rover.current.passengers=crew
+    rover.current.driving=seat===0 && crewRole!=='guest'
+    setRiding(seat);setTabletOpen(false);setPanel(null)
+  }
+
+  function togglePassenger(seat: number) {
+    if (Math.abs(rover.current.rig.speed)>exitSpeed || riding===seat || onlineSeats.includes(seat) || crewRole==='guest') return
+    const next=passengers.includes(seat)?passengers.filter(slot=>slot!==seat):[...passengers,seat]
+    rover.current.passengers=next
+    setPassengers(next)
+  }
+
+  function updateRiding(seat: number | null) {
+    if (seat === null) rover.current.driving = false
+    setRiding(seat)
+  }
+
+  function restore(job: RepairJob) {
+    const car=rover.current.rig
+    if (Math.abs(car.speed)>exitSpeed || car.airborne) return
+    if (crewRole==='guest') { tellCrew({type:'repair',job});return }
+    if (cycle.current.fixed.has(job) || car.health===100) return
+    cycle.current.fixed.add(job)
+    car.health=Math.min(100,car.health+repairJobs.find(item=>item.id===job)!.amount)
+    setRepaired(previous=>previous.includes(job)?previous:[...previous,job]);setRoverStatus({...car});play('accept')
+  }
+
+  function confirmChoice(choice: typeof selected, now: number, animationStart: number) {
+    if (!choice || film || reviewing || finished || transmission || taskOpen || responding.current) return
+    if (deadline !== null) {
+      responding.current = true
+      if (now >= deadline) { commit('late'); return }
+    }
     focusOnUpdate.current = 'viewer'
     setTabletOpen(false)
     play('accept')
     if (radarAlert) {
-      const start = performance.now()
       setIncoming(radarAlert.tracks.map((track, index) => ({
         key: mission.log.length * 10 + index,
         impact: impactAt(track, mission.log.length * 10 + index),
-        started: start, duration: 1.4 + index * .38, rate: 1, replay: false,
+        started: animationStart, duration: 1.4 + index * .38, rate: 1, replay: false,
       })))
     }
-    if (selected.send && !projected?.alert) {
-      setTransmission({ choice: selected.id, phase: selected.send === 'compact' ? 'request' : 'report' })
+    if (choice.send && !forecast(mission, shift, choice).alert) {
+      setTransmission({ choice: choice.id, phase: choice.send === 'compact' ? 'request' : 'report' })
       return
     }
-    setMission(previous => commitChoice(previous, selected.id))
-    setReviewing(true)
-    setRecap('pending')
-    setChoiceId(null)
+    commit(choice.id)
   }
 
   function advanceShift() {
@@ -293,21 +494,56 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
     setRecap('dismissed')
     setReviewing(false)
     setIncoming([])
+    responding.current = false
+    if (latest?.status === 'active' && shift.id === 'storm' && warning) {
+      play('radio')
+      setFilm({ kind: 'warning', station: 'radio', kicker: 'Mission Control · incoming alert', title: historical?.title ?? 'Solar storm warning',
+        message: (historical?.history ? historical.history + ' ' : '') + `You have ${warning} seconds to give a crew order from your wrist watch or the shelter. Future lunar conditions are simulated.` })
+    }
   }
 
   return <>
-    <button type="button" className="skip-link" onClick={() => setTabletOpen(true)}>Open mission tablet</button>
+    {!arrival && !film && <button type="button" className="skip-link" onClick={() => setTabletOpen(true)}>Open wrist watch</button>}
     <main className="game-screen" aria-label="Lunar Frontier">
-          <OutpostViewer key={viewerVersion} mission={mission} arrival={arrival} onArrivalEnd={finishArrival} light={displayShift.light} outcome={reviewing ? latest ?? null : null}
-            flight={transmission} viewerRef={viewerRef} incoming={incoming} replay={replay} task={task} taskDone={taskDone} paused={tabletOpen || taskOpen || impactOpen || recap === 'open'}
+          <OutpostViewer key={viewerVersion} mission={mission} arrival={arrival} onArrivalEnd={finishArrival} film={film} deadline={deadline} onFilmEnd={finishFilm} light={displayLight} outcome={reviewing ? latest ?? null : null}
+            flight={transmission} viewerRef={viewerRef} incoming={incoming} replay={replay} task={task} taskDone={taskDone} paused={tabletOpen || !!taskOpen || impactOpen || recap === 'open'}
             audioOn={audioOn} playSound={play} onAudio={() => { if (!audioOn) play('accept', 1, true); setAudioOn(!audioOn) }}
-            onLanderReady={() => setMission(previous => ({ ...previous, landerReady: true }))}
-            onOpenTask={openTask}
+            watchOpen={tabletOpen && !taskOpen && !impactOpen} onRoomChange={setInsideStation} guided={!!op} objectiveText={goal?.title ?? (op ? "Operation complete" : undefined)} onLanderReady={() => setMission(previous => ({ ...previous, landerReady: true }))}
+            onStation={onStation} rover={rover} riding={riding} setRiding={updateRiding} roverStatus={roverStatus} crewPassengers={[...passengers,...onlineSeats]} driverOccupied={riding===0 || remoteDriver} onRoverUpdate={onRoverUpdate}
             onReplay={() => setReplay(value => value + 1)}
-            onBriefing={() => { if (reviewing) setRecap('open'); else { play('tablet'); setTabletOpen(true) } }} onSceneState={setSceneState} />
+            onBriefing={() => { if (film) return; if (reviewing) setRecap('open'); else { play('tablet'); setTabletOpen(true) } }} onSceneState={setSceneState} />
 
-          <Tablet key={mission.scenario} mission={mission} open={tabletOpen}
-            detail={panel && { title: panelTitles[panel], content: <>
+          <WristWatch key={mission.scenario} operation={op?.title} hint={buddyHint} mission={mission} open={tabletOpen} onTasks={() => { setPanel('work');setWorkStation(null);setRepair(null);setAccessStation(null) }}
+            detail={panel && { title: panel === 'work' && workStation ? workStation === 'rover' ? 'Rover garage' : stations[workStation].title : panelTitles[panel], content: <>
+        {panel === 'work' && <div className="station-work">
+          {deadline !== null && <TabletStormTime deadline={deadline} />}
+          <div className="work-nav" aria-label="Work locations">
+            <button aria-pressed={workStation===null} onClick={()=>{setWorkStation(null);setRepair(null)}}>All locations</button>
+            {(['shelter','solar','oxygen','greenhouse','radio','lander','rover','drill','ice','samples'] as const).map(id=><button key={id} aria-pressed={workStation===id} onClick={()=>{setWorkStation(id);setRepair(null)}}>{id==='rover'?'Rover garage':stations[id].title}</button>)}
+          </div>
+          {workStation && <p>{stations[workStation].description}</p>}
+          {op && <p><strong>{goal ? `Current objective · ${goal.title}` : 'Operation complete'}</strong></p>}
+          {task && (!workStation || workStation===task.station) && <article><h4>{task.title}</h4><p>{stations[task.station].title} · {op?'Required objective':taskDone?'Complete':`Available this shift · +${TASK_POWER_SAVINGS} power`}</p>
+            <p>{task.instruction}</p><button className="primary-button" disabled={!!op && (accessStation !== task.station || operation==='expedition' && !visited.includes(task.station) || operation==='survival' && task.station!=='oxygen' && insideStation!==task.station)} onClick={()=>setTaskOpen(op?'operation':'shift')}>{taskDone?'Review result':op?'Use station terminal':'Start station task'}</button></article>}
+          {workStation === 'shelter' && deadline !== null && <article><h4>Get every astronaut under cover</h4><p>Seal the shelter before the solar storm reaches Shackleton.</p><button className="primary-button" onClick={()=>confirmChoice(shift.choices.find(choice=>choice.id==='shelter'),Date.now(),performance.now())}>Seal shelter and recall the crew</button></article>}
+          {workStation === 'lander' && <article><h4>Route backup power</h4><p>{mission.landerReady?'Complete · backup available during the storm':'Board the lander. Walk to the front instrument panel and press E.'}</p></article>}
+          {(!workStation || workStation==='rover') && <article>{workStation !== 'rover' && <h4>Rover garage</h4>}<p>Health {roverStatus.health}% · {riding!==null?'Riding':'Approach the rover to board or repair it.'}</p>
+            {workStation !== 'rover' ? <button className="secondary-button" onClick={()=>setWorkStation('rover')}>Garage details</button> : <>
+              <SeatList driver={riding===0 || remoteDriver} passengers={[...passengers,...onlineSeats]} ownSeat={riding}/>
+              {riding===null && <p>Open the garage from the rover’s interaction prompt to board.</p>}
+              {riding!==null && <p>Use WASD or arrows to drive. Exit is available at low speed.</p>}
+            </>}
+          </article>}
+          {workStation === 'rover' && <CrewConnection link={link}/>}
+          {workStation === 'rover' && <GarageWork status={roverStatus} riding={riding} passengers={[...passengers,...onlineSeats]} repaired={repaired} repair={repair} setRepair={setRepair} board={board} togglePassenger={togglePassenger} restore={restore} near={accessStation==='rover'}/>}
+          {!op && Object.entries(fieldTasks).filter(([id])=>!workStation||workStation==='rover'||workStation===id).map(([id,job])=><article key={id}>
+            <h4>{job.title}</h4><p>{stations[job.station].title} · {fieldDone.includes(id)?'Complete':'Drive here, park, and use the field terminal.'}</p>
+            {workStation===job.station && <><p>{job.instruction}</p>{!fieldDone.includes(id) && <small>{!visited.includes(id)?'Park the rover within range to bring your tools.':accessStation!==id?'Use the interaction prompt at the machine to unlock the terminal.':'Rover tools delivered. Terminal ready.'}</small>}<button className="primary-button" disabled={accessStation!==id || !visited.includes(id) || fieldDone.includes(id) || finished} onClick={()=>setTaskOpen(id as keyof typeof fieldTasks)}>{fieldDone.includes(id)?'Field sample logged':'Use field terminal'}</button></>}
+          </article>)}
+          {op && goal && <article><h4>Route guidance</h4><p>{goal.instruction}</p><small>Amber ground markers lead toward the current objective.</small></article>}
+          {workStation && !taskMatches(workStation,task) && !['shelter','lander','rover','drill','ice','samples'].includes(workStation) && <p>No work scheduled here this shift. Check the briefing for your current goal.</p>}
+          {workStation==='shelter' && task?.station!=='shelter' && !deadline && <p>No active shelter work. Storm preparation and evacuation orders appear here when relevant.</p>}
+        </div>}
         {panel === 'help' && <>
           <p>Mission Control put you in charge of four astronauts at Shackleton Outpost. Keep every meter above zero and send at least three samples to Earth.</p>
           <ol className="help-list">
@@ -315,7 +551,7 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
             <li><strong>Pick one action.</strong> The numbers show what you gain or lose, including power and air used that shift.</li>
             <li><strong>Confirm and see what happened.</strong> Each choice carries over into the next shift.</li>
           </ol>
-          <p>Move with WASD or the arrow keys and drag to look around. Open the mission tablet with T, or press E near a station to interact. Ask the crew for a hint or board the lander to check its backup power. Use the headset button to turn on sound.</p>
+          <p>Move with WASD or the arrow keys and drag to look around. Open your wrist watch with T, or press E near a station to interact. Ask the crew for a hint or board the lander to check its backup power. Use the headset button to turn on sound.</p>
           <p>Crew safety measures how much risk the crew can still take in this training mission. Shielding can soften a solar storm’s impact.</p>
         </>}
         {panel === 'field' && <>
@@ -362,10 +598,11 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
             onBack={() => setPanel(null)}
 
             status={<MissionStatus mission={mission} />}
-            plan={<MissionPlan mission={mission} reviewing={reviewing} onLog={() => openPanel('log')} />}
+            plan={op ? <div className="operation-brief"><h3>{op.title}</h3><ol>{op.steps.map((step,index)=><li key={step.station} aria-current={index===operationStep?'step':undefined}><span>{index<operationStep?'✓':index+1}</span><div><strong>{step.title}</strong><small>{index<operationStep?'Complete':index===operationStep?'In progress':'Upcoming'}</small></div></li>)}</ol></div> :
+              <MissionPlan mission={mission} reviewing={reviewing} onLog={() => openPanel('log')} />}
             apps={<div className="tablet-tools-grid">
-              <button onClick={() => openPanel('missions')}><RotateCcw size={22} /><strong>Missions</strong><span>Choose a different scenario</span></button>
-              <button onClick={showImpactLab}><Orbit size={22} /><strong>Impact lab</strong><span>Radar, sandbox and research</span></button>
+              <button onClick={op ? onTitle : () => openPanel('missions')}><RotateCcw size={22} /><strong>{op ? 'Main menu' : 'Missions'}</strong><span>{op ? 'Choose another operation' : 'Choose a different scenario'}</span></button>
+              {!op && <button onClick={showImpactLab}><Orbit size={22} /><strong>Impact lab</strong><span>Radar, sandbox and research</span></button>}
               <button onClick={() => openPanel('field')}><FlaskConical size={22} /><strong>Field data</strong><span>NASA observations and records</span></button>
               <button onClick={() => openPanel('science')}><BookOpen size={22} /><strong>NASA science</strong><span>Explore the science behind the mission</span></button>
               <button onClick={() => openPanel('help')}><CircleHelp size={22} /><strong>How to play</strong><span>Controls and mission goals</span></button>
@@ -375,7 +612,12 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
             requestAnimationFrame(() => viewerRef.current?.focus({ preventScroll: true }))
           }}>
           <section className="card decision-card" id="briefing" aria-label="Mission decision" tabIndex={-1}>
-            {transmission ? <div className="moment-card" key="transmission">
+            {op ? <div className="operation-brief">
+              <p className="eyebrow">{op.title}</p>
+              <h2>{goal ? goal.title : 'Operation complete'}</h2><p>{goal?.instruction ?? op.summary}</p>
+              <ol>{op.steps.map((step,index) => <li key={step.station} aria-current={index===operationStep?'step':undefined}><span>{index<operationStep?'✓':index+1}</span><div><strong>{step.title}</strong><small>{index<operationStep?'Complete':index===operationStep?stations[step.station].title:'Upcoming'}</small></div></li>)}</ol>
+              <button className="primary-button" onClick={goal ? () => onStation(goal.station) : onTitle}>{goal ? 'View objective' : 'Return to main menu'}</button>
+            </div> : transmission ? <div className="moment-card" key="transmission">
               <span className="moment-icon transmitting"><Radio size={25} aria-hidden="true" /></span>
               <p className="eyebrow">Earth contact</p>
               <h2 tabIndex={-1} ref={headingRef}>Waiting for Earth…</h2>
@@ -389,14 +631,15 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
             </div> : finished && latest ? <div className="moment-card" key="debrief">
               <span className={`moment-icon ${latest.status}`}>{latest.status === 'success' ? <Check size={25} aria-hidden="true" /> : <Radio size={25} aria-hidden="true" />}</span>
               <p className="eyebrow">Mission debrief</p>
-              <h2 tabIndex={-1} ref={headingRef}>{latest.status === 'success' ? 'Mission complete!' : latest.status === 'partial' ? 'Crew safe. Goal still open.' : 'Mission called back.'}</h2>
-              <p>{latest.status === 'aborted' ? latest.alert : `Your crew made it through all six shifts. Earth received ${mission.sent} ${mission.sent === 1 ? 'sample' : 'samples'}. Your target was ${TARGET_SAMPLES}.`}</p>
+              <h2 tabIndex={-1} ref={headingRef}>{latest.status === 'success' ? 'Mission complete!' : latest.status === 'partial' ? 'Crew safe. Goal still open.' : latest.lostCrew ? 'Crew lost.' : 'Mission called back.'}</h2>
+              <p>{latest.alert ? latest.alert : `Your crew made it through all six shifts. Earth received ${mission.sent} ${mission.sent === 1 ? 'sample' : 'samples'}. Your target was ${TARGET_SAMPLES}.`}</p>
               {hint && <p>{hint}</p>}
               <div className="debrief-facts">
                 <span><strong>{mission.log.length}/{scenario.order.length}</strong> shifts played</span>
                 <span><strong>{mission.sent}/{TARGET_SAMPLES}</strong> samples sent</span>
                 <span><strong>{mission.resources.safety}/100</strong> crew safety</span>
                 <span><strong>{mission.tasks.length}/{scenario.order.length}</strong> station tasks</span>
+                {latest.lostCrew > 0 && <span><strong>{4 - latest.lostCrew}/4</strong> crew survived</span>}
                 {mission.landerReady && <span><strong>Lander</strong> backup power ready</span>}
                 {mission.radar && <span><strong>{mission.radar.safeAlerts * 10}</strong> defense score{mission.radar.safeAlerts >= 3 && mission.radar.injuries === 0 ? ' · All Clear earned' : ''}</span>}
               </div>
@@ -423,10 +666,14 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
               </div>
               <h2 tabIndex={-1} ref={headingRef}>{shift.question}</h2>
               <p className="briefing-copy">{shift.briefing}</p>
+              {shift.id === 'radio' && !!scenario.radioCost && <p className="briefing-copy">The disturbed Earth link costs an extra {scenario.radioCost} power this shift.</p>}
+              {warning > 0 && scenario.order[mission.log.length + 1] === 'storm' && <p className="briefing-copy"><strong>Next shift · solar alert.</strong> Have air and power ready before the countdown starts.</p>}
               {shift.id === 'storm' && <div className="weather-note">
                 <TriangleAlert aria-hidden="true" size={18} />
                 <div><strong>{historical?.title ?? 'Archived space weather'} · {observation ? eventTime(observation.time) : scenario.particleDate}</strong>
-                  <p>{observation ? observation.instrument : historical && 'evidence' in historical ? historical.evidence : 'A satellite near Earth detected more fast-moving particles from the Sun.'}</p>
+                  <p>{observation ? observation.instrument : historical?.evidence ? historical.evidence : 'A satellite near Earth detected more fast-moving particles from the Sun.'}</p>
+                  {historical?.history && <p>{historical.history}</p>}
+                  {deadline !== null && <TabletStormTime deadline={deadline} />}
                   {historical && <p>{mission.recordFromApi ? 'NASA API archive' : historical.era === 'NASA DONKI' ? 'Bundled NASA DONKI record' : historical.era} · lunar conditions are simulated</p>}
                   <p>{budget.landerSupport ? `Lander backup online · +${budget.landerSupport} power in the forecasts below`
                     : `Optional · Route backup power from the lander cockpit for +${LANDER_STORM_SUPPORT} power during the alert.`}</p>
@@ -442,7 +689,7 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
               </div>}
               {task && <div className="briefing-task">
                 <span>{taskDone ? `Station check complete · ${TASK_POWER_SAVINGS} power saved in the forecasts below` : `Optional station task · save ${TASK_POWER_SAVINGS} power`}</span>
-                <button className="text-button" onClick={() => setTaskOpen(true)}>{taskDone ? 'Review task' : task.title} <ArrowUpRight size={14} aria-hidden="true" /></button>
+                <button className="text-button" onClick={() => onStation(task.station)}>{taskDone ? 'Review task' : task.title} <ArrowUpRight size={14} aria-hidden="true" /></button>
               </div>}
               <div className="choice-instruction">
                 <strong id="choices-label">Choose one action</strong>
@@ -465,11 +712,11 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
                 <span className="projection" aria-live="polite">{projected ?
                   <><strong>After this shift</strong> · Power {projected.resources.power} · Oxygen {projected.resources.oxygen} · Safety {projected.resources.safety}</>
                   : budget.cropSavings > 0 ? `Fresh greens saved ${budget.cropSavings} power this shift.` : 'Review the gains and costs before you commit.'}</span>
-                <button className="primary-button" disabled={!selected} onClick={confirmChoice}>Confirm choice <ArrowRight size={17} aria-hidden="true" /></button>
+                <button className="primary-button" disabled={!selected} onClick={() => confirmChoice(selected, Date.now(), performance.now())}>Confirm choice <ArrowRight size={17} aria-hidden="true" /></button>
               </div>
             </div>}
           </section>
-          </Tablet>
+          </WristWatch>
     </main>
 
     {reviewing && latest && <ShiftRecap mission={mission} outcome={latest} source={latest.shift === 'storm' ? stormSource : undefined} open={recap === 'open'} onReplay={() => {
@@ -483,9 +730,22 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
       onRadar={radar => setMission(previous => previous.log.length === mission.log.length ? { ...previous, radar } : previous)}
       onClose={() => { setImpactOpen(false); setTabletOpen(true) }} />}
 
-    {taskOpen && task && <StationTask task={task} onSound={play} alreadyComplete={taskDone}
-      onComplete={() => setMission(previous => completeTask(previous, shift.id))}
-      onClose={() => setTaskOpen(false)} />}
+    {chosenTask && <StationTask key={taskOpen} task={chosenTask} onSound={play} alreadyComplete={taskOpen==='shift' && taskDone}
+      reward={taskOpen==='operation'?'Completes this objective':taskOpen==='shift'?undefined:'Adds one sample to the mission log'}
+      onComplete={() => {
+        if(taskOpen==='operation') {
+          setOperationStep(value=>value+1);setPanel(null);setTaskOpen(null)
+          setMission(previous => {
+            if(operation==='expedition') return {...previous,samples:previous.samples+1}
+            if(goal?.station==='oxygen') return {...previous,resources:{...previous.resources,oxygen:Math.min(100,previous.resources.oxygen+24)}}
+            if(goal?.station==='greenhouse') return {...previous,crop:true}
+            return previous
+          })
+        }
+        else if(taskOpen==='shift') setMission(previous => completeTask(previous, shift.id))
+        else if(taskOpen && !fieldDone.includes(taskOpen)){setFieldDone(previous=>[...previous,taskOpen]);setMission(previous=>({...previous,samples:previous.samples+1}))}
+      }}
+      onClose={() => setTaskOpen(null)} />}
 
   </>
 }
