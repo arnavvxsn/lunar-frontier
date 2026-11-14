@@ -41,7 +41,8 @@ export function isRoom(station: Station): station is Room {
 
 export function blocksWalking(x: number, z: number) {
   if (Math.abs(x + 8.75) < .79 && Math.abs(z - .8) < .68 ||
-      Math.abs(x - 8.8) < .73 && Math.abs(z + 1.1) < .72) return true
+      Math.abs(x - 8.8) < .73 && Math.abs(z + 1.1) < .72 ||
+      Math.abs(x + 11.6) < .83 && Math.abs(z - 3.4) < .55) return true
   return (['lander', 'habitat', 'greenhouse', 'oxygen', 'shelter', 'lab', 'rover', 'radio', 'solar'] as const).some(id => {
     const [sx, , sz] = stations[id].position
     const halfWidth = id === 'lander' ? 1.9 : id === 'solar' || id === 'habitat' ? 2.45 : id === 'greenhouse' ? 1.98 : 1.48
@@ -49,16 +50,27 @@ export function blocksWalking(x: number, z: number) {
   })
 }
 
+export function interiorPassable(room: Room, x: number, z: number) {
+  const side = Math.abs(x)
+  if (room === 'lander') return side < (z < .65 ? 1.54 : z < 1.3 ? 1.63 : 1.56) && z > -1.76
+  if (room === 'greenhouse') return (side < 1.51 || z < -2.28 || z > 2.1) && (z > -2.65 || side > 1.36)
+  const edge = x < 0 ? 1.55 : 1.51
+  return (side < edge || z < -1.55 || z > 1.7) && (z > -2.69 || side > 1.37)
+}
+
 export function terrainHeight(x: number, z: number) {
-  const rim = Math.max(0, 1 - Math.abs(Math.hypot(x + 1, z + 43) - 25) / 8)
+  const distanceToRim = Math.hypot((x + 1) * .89, z + 43)
+  const rim = Math.exp(-(((distanceToRim - 25) / 5.6) ** 2))
   const texture = Math.sin(x * .7 + z * .46) * Math.cos(z * .92 - x * .12)
+  const broken = Math.sin(x * 1.64 + z * .6) * Math.cos(z * 1.23 + x * .18)
   const t = Math.max(0, Math.min(1, (Math.hypot(x * .75, z) - 8.5) / 7))
   const edge = t * t * (3 - 2 * t)
   const bowl = Math.max(0, 1 - Math.hypot(x - 14, z + 4) / 4)
   const ridges = Math.sin(x * .16 + z * .27) * Math.cos(z * .19) * 1.2
+  const escarpment = Math.max(0, Math.min(1, (-z - 34) / 29)) * (2.4 + Math.sin(x * .212 + z * .112) * 2.08 + Math.cos(x * .056) * 3.4)
   const basin = Math.max(0, 1 - Math.hypot((x + 20) * .83, z - 14) / 6.5)
   const lip = Math.max(0, 1 - Math.abs(Math.hypot((x + 20) * .83, z - 14) - 6.5) / 1.6)
-  return -.055 + edge * (texture * .47 + ridges + lip * .61 - basin * 1.55 + rim * (2.7 + Math.sin(x * .31)) - bowl * 1.25)
+  return -.055 + edge * (texture * .41 + broken * .15 + ridges + escarpment + lip * .79 - basin * 2.08 + rim * (2.7 + Math.sin(x * .31) + .39 * Math.sin(x * .88 + z * .63)) - bowl * 1.25)
 }
 
 

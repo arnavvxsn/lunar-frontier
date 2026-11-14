@@ -4,9 +4,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { CanvasTexture, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, SpotLight, SRGBColorSpace, Vector3 } from 'three'
 import type { Impact } from '../impact/physics'
 import { MOON_GRAVITY } from '../impact/physics'
-import { blocksWalking, craterDepthAt, doors, HELMET_EYE_HEIGHT, nearestStation, spawn, spawnPitch, sunPosition, takeInput, terrainHeight } from './helmet'
+import { blocksWalking, craterDepthAt, doors, HELMET_EYE_HEIGHT, interiorPassable, nearestStation, spawn, spawnPitch, sunPosition, takeInput, terrainHeight } from './helmet'
 import type { Pilot, Room, SuitFix } from './helmet'
-import { Block, Decal, Ring, Tube } from './models'
+import { Block, Plate, Tube } from './models'
+import { Display, Fittings } from './hardware'
+import { CabinShell, CockpitEquipment, LivingModule } from './Interiors'
 
 type Controls = {
   avionics: boolean; pilot: MutableRefObject<Pilot>; room: Room | null; lamp: boolean; paused: boolean; reduceMotion: boolean
@@ -113,9 +115,7 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, reduceMotion,
       const oldX = state.x, oldZ = state.z
       const nextX = MathUtils.clamp(state.x + dx, room ? -2.55 : -34, room ? 2.55 : 34)
       const nextZ = MathUtils.clamp(state.z + dz, room ? -2.7 : -34, room ? 2.55 : 34)
-      const canWalk = (x: number, z: number) => room
-        ? room !== 'lander' || z > 1.3 || Math.abs(x) < 1.53 || z >= .65 && Math.abs(x) < 1.63
-        : !blocksWalking(x, z)
+      const canWalk = (x: number, z: number) => room ? interiorPassable(room, x, z) : !blocksWalking(x, z)
       if (canWalk(nextX, state.z)) state.x = nextX
       if (canWalk(state.x, nextZ)) state.z = nextZ
       const wasAirborne = state.y > 0
@@ -241,60 +241,19 @@ export function Earth() {
 export function Interior({ room, landerReady, avionics, paused, reduced }: { room: Room; landerReady: boolean; avionics: boolean; paused: boolean; reduced: boolean }) {
   const fan = useRef<Group>(null)
   useFrame((_, delta) => { if (fan.current && !paused && !reduced) fan.current.rotation.z += delta * 4 })
-  const greenhouse = room === 'greenhouse'
-  if (room === 'lander') return <LanderCabin ready={landerReady} avionics={avionics} fan={fan} />
-  return <group>
-    <ambientLight intensity={1.35} />
-    <pointLight position={[0, 2.7, -1.5]} intensity={20} color={greenhouse ? '#e8c2ff' : '#c8e4ff'} />
-    <Block at={[0, -.09, 0]} size={[6, .18, 6.3]} color="#586980" />
-    <Block at={[0, 3.05, 0]} size={[6, .15, 6.3]} color="#74809a" />
-    {[-2.96, 2.96].map(x => <Block key={x} at={[x, 1.5, 0]} size={[.16, 3.1, 6.3]} color="#657790" />)}
-    {[-3.1, 3.1].map(z => <Block key={z} at={[0, 1.5, z]} size={[6, 3.1, .16]} color="#7888a0" />)}
-    <Block at={[0, 1.19, 2.99]} size={[1.55, 2.38, .11]} color="#26384e" />
-    <Block at={[0, 2.38, 2.92]} size={[1.23, .13, .09]} color="#95edbe" glow="#95edbe" />
-    {[-1.9, 1.9].map(x => <group key={x}>
-      <Block at={[x, .42, -.32]} size={[.94, .84, 3.4]} color="#283b4a" />
-      <Block at={[x, .87, -.32]} size={[.99, .13, 3.48]} color={greenhouse ? '#526e59' : '#aab6c4'} />
-      <Block at={[x, 2.86, -.32]} size={[.13, .11, 3.2]} color={greenhouse ? '#e3c4ff' : '#b7dcff'} glow={greenhouse ? '#d79dff' : '#75b8ff'} />
-      {greenhouse && [0, 1, 2, 3, 4].map(i => <mesh key={i} position={[x, 1.03, .8 - i * .59]}>
-        <icosahedronGeometry args={[.25, 0]} /><meshStandardMaterial color={i % 2 ? '#77a759' : '#5b965b'} />
-      </mesh>)}
-    </group>)}
-    <Block at={[0, 1.58, -2.93]} size={[2.25, 1.1, .1]} color="#23334e" />
-    <Block at={[-.45, 1.67, -2.87]} size={[1.04, .37, .05]} color="#9be8e7" glow="#47a9be" />
-    <group ref={fan} position={[.65, 1.55, -2.84]}>
-      {[0, 1, 2, 3].map(i => <Block key={i} at={[0, 0, 0]} size={[.54, .067, .05]} turn={[0, 0, i * Math.PI / 4]} color="#9db7d1" />)}
-      <Tube at={[0, 0, .06]} radius={.085} length={.08} turn={[Math.PI / 2, 0, 0]} color="#d9e4ef" />
-    </group>
-  </group>
+  return room === 'lander' ? <LanderCabin ready={landerReady} avionics={avionics} fan={fan} />
+    : <LivingModule room={room} paused={paused} reduced={reduced} />
 }
 
 function LanderCabin({ ready, avionics, fan }: { ready: boolean; avionics: boolean; fan: MutableRefObject<Group | null> }) {
   const accent = ready ? '#92f4cd' : '#ffc889'
   const consoleColor = ready ? '#183d42' : '#473d39'
   return <group>
-    <ambientLight intensity={ready ? .97 : .67} />
-    <pointLight position={[0, 2.66, 1.8]} intensity={15} color="#bbddff" />
-    <pointLight position={[.4, 2.48, -1.97]} intensity={ready ? 12 : 8} color={accent} />
-    <Block at={[0, -.07, 0]} size={[5.9, .14, 6.2]} color="#38465a" />
-    <Block at={[0, 2.93, 0]} size={[5.9, .15, 6.2]} color="#485970" />
-    {[-2.94, 2.94].map(x => <group key={x}>
-      <Block at={[x, 1.43, 0]} size={[.16, 2.9, 6.1]} color="#68768b" />
-      <Block at={[x * .91, 2.55, 0]} size={[.17, .59, 5.9]} turn={[0, 0, x > 0 ? .54 : -.54]} color="#859ab4" />
-      <Block at={[x * .89, .3, 0]} size={[.52, .59, 5.6]} color="#2f4155" />
-      <Block at={[x * .54, .012, 0]} size={[.045, .027, 5.8]} color="#c0ab6b" />
-      <Block at={[x * .45, 2.83, -.13]} size={[.086, .08, 5.45]} color="#b3d9ff" glow="#7ab9ec" />
-      <Tube at={[x * .86, 2.39, -.08]} radius={.043} length={5.6} turn={[Math.PI / 2, 0, 0]} color="#a78255" />
-      {[-2.1, -.7, .7, 2.1].map(z => <Block key={z} at={[x * .981, 1.53, z]} size={[.16, 2.54, .11]} color="#9aa9bd" />)}
-      <Block at={[x * .72, .57, 1.78]} size={[.73, .19, .98]} color="#526884" />
-      <Block at={[x * .8, 1.06, 2.12]} size={[.19, .91, .71]} color="#415a79" />
-      <Block at={[x * .78, .68, 1.74]} size={[.58, .13, .72]} color="#283952" />
-      <Block at={[x * .76, 1.06, 2.12]} size={[.09, .72, .51]} color="#283952" />
-      <Tube at={[x * .73, .96, 2.1]} radius={.025} length={.63} turn={[.22, 0, .23]} color="#c9a873" />
-      <Block at={[x * .76, 1.53, -.65]} size={[.63, .77, 2.11]} color="#8497ae" />
-      {[-1.28, -.67, -.06].map(z => <Block key={z} at={[x * .65, 1.53, z]} size={[.075, .055, .3]} color="#243850" />)}
-    </group>)}
-    <Block at={[0, 1.45, -3.04]} size={[5.8, 2.9, .16]} color="#435774" />
+    <ambientLight intensity={ready ? .81 : .68} />
+    <pointLight position={[0, 2.62, 1.67]} intensity={21} color="#e2efd7" />
+    <pointLight position={[.33, 2.48, -1.86]} intensity={ready ? 15 : 11} color={accent} />
+    <CabinShell room="lander" accent="#bdd7d3" />
+    <CockpitEquipment ready={ready} />
     {[-1.3, 0, 1.3].map((x, index) => <group key={x} position={[x, 2.2, -2.899]}>
       <Tube at={[0, 0, 0]} radius={index === 1 ? .52 : .43} length={.106} turn={[Math.PI / 2, 0, 0]} color="#a2adc2" />
       <Tube at={[0, 0, .059]} radius={index === 1 ? .43 : .343} length={.032} turn={[Math.PI / 2, 0, 0]} color="#141d31" />
@@ -302,24 +261,17 @@ function LanderCabin({ ready, avionics, fan }: { ready: boolean; avionics: boole
         <meshStandardMaterial color={index === 1 ? '#334e73' : '#2c3b52'} roughness={.23} metalness={.55} /></mesh>
       {[-1, 1].map(side => <Block key={side} at={[side * .39, -.36, .053]} size={[.066, .077, .032]} color="#405570" />)}
     </group>)}
-    <Block at={[0, 1.45, 3.04]} size={[5.8, 2.9, .16]} color="#526883" />
-    <Block at={[0, 1.19, 2.93]} size={[1.47, 2.29, .12]} color="#1d2d43" />
-    <Ring at={[0, 1.43, 2.846]} radius={.58} turn={[0, 0, 0]} color="#708aaa" />
-    <Tube at={[0, 1.43, 2.79]} radius={.075} length={.11} turn={[Math.PI / 2, 0, 0]} color="#9aa9bd" />
-    {[-.34, .34].map(x => <Block key={x} at={[x, 1.43, 2.78]} size={[.28, .053, .08]} color="#97a9be" />)}
-    <Block at={[0, 2.28, 2.87]} size={[1.2, .062, .06]} color="#81d8c4" glow="#81d8c4" />
-    <Block at={[0, 1.11, -2.58]} size={[2.77, .91, .58]} color="#354864" />
-    <Block at={[0, 1.67, -2.62]} size={[1.38, .84, .17]} color="#162535" />
+    <Plate at={[0, 1.11, -2.58]} size={[2.77, .91, .58]} color="#4c5957" radius={.125} />
+    <Plate at={[0, 1.67, -2.62]} size={[1.38, .84, .17]} color="#2d3939" radius={.073} finish="alloy" />
     <Block at={[0, 1.67, -2.526]} size={[1.22, .7, .014]} color={avionics ? '#11262c' : consoleColor} />
-    {!avionics && <Decal at={[0, 1.67, -2.512]} size={[1.02, .2]} title={ready ? 'BACKUP ONLINE' : 'BACKUP OFFLINE'} accent={ready ? '#226958' : '#8f633b'} />}
+    {!avionics && <Display at={[0, 1.67, -2.512]} size={[1.16, .65]} label="LANDER AVIONICS" value={ready ? 'BACKUP ONLINE' : 'BACKUP OFFLINE'} tint={accent} mode="grid" />}
     {[-.65, .65].map(x => <group key={x} position={[x, 1.67, -2.506]}>
       {[-.38, .38].map(y => <Tube key={y} at={[0, y, 0]} radius={.023} length={.02} turn={[Math.PI / 2, 0, 0]} color="#a8b9c6" />)}
     </group>)}
     {[-1.09, 1.09].map(x => <group key={x} position={[x, 1.61, -2.5]}>
-      <Block at={[0, 0, 0]} size={[.65, .62, .19]} color="#243852" />
-      <Decal at={[0, .19, .105]} size={[.51, .12]} title={x < 0 ? 'FLIGHT COMMS' : 'CABIN SYSTEMS'} />
-      {Array.from({ length: 5 }, (_, index) => <Block key={index} at={[-.2 + index * .1, .06, .106]}
-        size={[.052, .053, .029]} color={index === 0 || ready ? accent : '#334b5d'} glow={index === 0 || ready ? accent : undefined} />)}
+      <Plate at={[0, 0, 0]} size={[.65, .62, .19]} color="#3f4e4d" radius={.052} />
+      {Array.from({ length: 5 }, (_, index) => <Block key={index} at={[-.2 + index * .1, -.014, .106]}
+        size={[.032, .024, .022]} color={index === 0 || ready ? accent : '#53675f'} glow={index === 0 || ready ? accent : undefined} />)}
       {[-.18, 0, .18].map(knob => <Tube key={knob} at={[knob, -.13, .11]} radius={.051} length={.066} turn={[Math.PI / 2, 0, 0]} color="#9babc1" />)}
     </group>)}
     {[-.76, .76].map(x => <group key={x} position={[x, 0, 0]}>
@@ -328,8 +280,7 @@ function LanderCabin({ ready, avionics, fan }: { ready: boolean; avionics: boole
       <Block at={[0, 1.46, -2.195]} size={[.24, .132, .27]} color="#60799e" turn={[-.2, 0, 0]} />
       <Tube at={[.03, 1.53, -2.197]} radius={.056} length={.04} color={accent} />
     </group>)}
-    {[-.04, .21, .47, .73, .99].map((x, index) => <Block key={x} at={[x, 1.21, -2.265]}
-      size={[.1, .08, .02]} color={index < (ready ? 5 : 1) ? accent : '#526680'} glow={index < (ready ? 5 : 1) ? accent : undefined} />)}
+    <Fittings pieces={Array.from({ length: 24 }, (_, i) => ({ at: [(i % 12 - 5.5) * .134, 1.2 - Math.floor(i / 12) * .095, -2.274], size: [.078, .056, .031], color: i % 6 === 0 ? accent : i % 3 ? '#778379' : '#aaac93' }))} />
     <group ref={fan} position={[1.89, 1.64, -2.89]}>
       {[0, 1, 2].map(index => <Block key={index} at={[0, 0, 0]} size={[.53, .044, .051]}
         turn={[0, 0, index * Math.PI / 3]} color="#98a9bf" />)}

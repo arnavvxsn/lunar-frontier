@@ -86,12 +86,12 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
 
   const weatherId = scenarios[mission.scenario].event
   const event = weatherId ? weatherArchive[weatherId] : null
-  const cue = outcome ? outcomeCue(outcome) : flight ? radioCue(flight) : null
+  const cue = useMemo(() => outcome ? outcomeCue(outcome) : flight ? radioCue(flight) : null, [outcome, flight])
   const context = `${mission.scenario}/${mission.log.length}/${cue?.station ?? 'briefing'}`
   const focused = look?.context === context ? look.station : cue?.station ?? null
   const revision = look?.revision ?? 0
   const view = useMemo(() => ({ station: focused, revision }), [focused, revision])
-  const world = worldState(mission, light === 'Solar alert')
+  const world = useMemo(() => worldState(mission, light === 'Solar alert'), [mission, light])
   const LightIcon = light === 'Ridge shadow' ? Moon : light === 'Solar alert' ? TriangleAlert : Sun
   const useScene = !unavailable
   const readout = focused === 'oxygen' ? `Oxygen ${mission.resources.oxygen}/100`
@@ -244,29 +244,31 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
     setStationAccess(null)
   }
 
-  function chooseStation(station: Station | null) {
+  const chooseStation = useCallback((station: Station | null) => {
     setLook(previous => ({ station, context, revision: (previous?.revision ?? 0) + 1 }))
-  }
+  }, [context])
 
-  function startTask() {
+  const startTask = useCallback(() => {
     if (!task) return
     if (!helmet) chooseStation(task.station)
     onOpenTask()
-  }
+  }, [task, helmet, chooseStation, onOpenTask])
 
-  function selectModel(station: Station) {
+  const selectModel = useCallback((station: Station) => {
     if (helmet) return
     if (station === task?.station && !taskDone) startTask()
     else chooseStation(station)
-  }
+  }, [helmet, task, taskDone, startTask, chooseStation])
 
-  function disableScene() {
+  const disableScene = useCallback(() => {
     setUnavailable(true)
     setAvionics(false)
     setHelmet(false)
     setRoom(null)
     onSceneState('unavailable')
-  }
+  }, [onSceneState])
+  const sceneReady = useCallback(() => onSceneState('ready'), [onSceneState])
+  const stepSound = useCallback(() => playSound('boots'), [playSound])
 
   return <section className={`outpost-viewer${useScene ? ' exploring' : ''}${helmet ? ' helmet' : ''}`} tabIndex={-1} aria-label="Shackleton Outpost" ref={viewerRef}>
     <figure className={`outpost outpost-${light === 'Ridge shadow' ? 'shadow' : light === 'Solar alert' ? 'storm' : 'sun'}`}>
@@ -288,8 +290,8 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         <SceneBoundary onUnavailable={disableScene}>
           <Suspense fallback={<span className="outpost-loading">Loading the lunar surface…</span>}>
             <Scene helmet={helmet} room={room} arrival={arrival && !reduceMotion} onArrivalEnd={onArrivalEnd} avionics={avionics} consoleContent={avionics ? <Avionics ready={mission.landerReady} onReady={onLanderReady} onBack={() => setAvionics(false)} onSound={playSound} /> : null} night={helmet && night} lamp={lamp} paused={blocked}
-              pilot={pilot} onFix={reportFix} onStep={() => playSound('boots')} incoming={incoming} impacts={mission.radar?.impacts ?? NO_IMPACTS} view={view} zoom={zoom} cue={cue} replay={replay} light={light} world={world} reduceMotion={reduceMotion}
-              taskStation={task && !taskDone ? task.station : null} onSelect={selectModel} onUnavailable={disableScene} onReady={() => onSceneState('ready')} />
+              pilot={pilot} onFix={reportFix} onStep={stepSound} incoming={incoming} impacts={mission.radar?.impacts ?? NO_IMPACTS} view={view} zoom={zoom} cue={cue} replay={replay} light={light} world={world} reduceMotion={reduceMotion}
+              taskStation={task && !taskDone ? task.station : null} onSelect={selectModel} onUnavailable={disableScene} onReady={sceneReady} />
           </Suspense>
         </SceneBoundary>
       </div>}

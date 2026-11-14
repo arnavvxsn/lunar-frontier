@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Html, OrbitControls, Stars } from '@react-three/drei'
 import type { MutableRefObject, ReactNode } from 'react'
 import type { OrbitControls as OrbitController } from 'three-stdlib'
-import { CanvasTexture, Color, Group, MathUtils, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, RepeatWrapping, SRGBColorSpace, Vector3 } from 'three'
+import { Color, DodecahedronGeometry, Group, IcosahedronGeometry, MathUtils, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
+import type { InstancedMesh } from 'three'
+import { random, regolithMaps } from './materials'
 import {
   Astronaut, Block, Connections, Greenhouse, Habitat, Lab, Lander, Oxygen, Platform, RadioMast, Ring, Rover, Shelter, Solar, StationModel, SurfaceEquipment,
 } from './models'
@@ -115,13 +117,14 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
       const z = positions.getZ(index)
       const distance = Math.hypot(x * .75, z)
       const rim = Math.max(0, 1 - Math.abs(Math.hypot(x + 1, z + 43) - 25) / 8)
-      const texture = Math.sin(x * .7 + z * .46) * Math.cos(z * .92 - x * .12)
+      const powdered = Math.sin(x * .86 - z * .54) * Math.cos(z * .77 + x * .12)
       const grit = Math.sin(index * 27.642) * Math.sin(index * .374)
-      const edge = MathUtils.smoothstep(distance, 8.5, 15.5)
-      positions.setY(index, terrainHeight(x, z) + edge * grit * .09 - craterDepthAt(x, z, impacts))
-      const weathered = Math.sin(x * .28 + z * .29) * Math.cos(z * .33)
-      const shade = .27 + texture * .026 + grit * .029 + weathered * .029 + rim * .024
-      color.setRGB(shade * .94, shade * .98, shade * 1.05)
+      positions.setY(index, terrainHeight(x, z) - craterDepthAt(x, z, impacts))
+      const weathered = Math.sin(x * .22 + z * .31) * Math.cos(z * .26)
+      const trail = Math.abs(z - 2.75 - Math.sin(x * .34) * .39) < 1.14 ? .022 * (1 - MathUtils.smoothstep(Math.abs(x), 6, 10)) : 0
+      const shade = .335 + powdered * .028 + grit * .028 + weathered * .054 + rim * .048 - trail
+      color.setRGB(shade * 1.04, shade * 1.01, shade * .96)
+      if (distance > 21) color.multiplyScalar(.98 + weathered * .07)
       colors.push(color.r, color.g, color.b)
     }
     geometry.computeVertexNormals()
@@ -129,50 +132,71 @@ function LunarTerrain({ impacts }: { impacts: readonly Impact[] }) {
   }, [impacts])
   useEffect(() => () => terrain.geometry.dispose(), [terrain])
 
-  const dust = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 192
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      const pixels = ctx.createImageData(canvas.width, canvas.height)
-      for (let y = 0; y < canvas.height; y++) {
-        for (let x = 0; x < canvas.width; x++) {
-          const i = (y * canvas.width + x) * 4
-          const grain = Math.sin(x * 17.29 + y * 78.2) * 18437.567
-          const shade = 239 + (grain - Math.floor(grain)) * 16 - Math.sin(x * Math.PI / 16) * Math.sin(y * Math.PI / 24) * 6
-          pixels.data.set([shade, shade, shade, 255], i)
-        }
-      }
-      ctx.putImageData(pixels, 0, 0)
-    }
-    const texture = new CanvasTexture(canvas)
-    texture.colorSpace = SRGBColorSpace
-    texture.wrapS = texture.wrapT = RepeatWrapping
-    texture.repeat.set(38, 38)
-    texture.anisotropy = 4
-    return texture
-  }, [])
-  useEffect(() => () => dust.dispose(), [dust])
-
-  const rocks = useMemo(() => Array.from({ length: 128 }, (_, index) => {
-    const angle = index * 2.39996
-    const spread = (Math.sin(index * 73.71) + 1) * .5
-    const radius = 9 + spread * 25
-    const size = index % 11 === 0 ? .59 + index % 7 * .054 : .09 + index % 7 * .041
-    const x = Math.cos(angle) * radius * 1.24, z = Math.sin(angle) * radius
-    return { x, z, size }
-  }).filter(({ x, z }) => Math.hypot(x + .8, z - 10.8) > 3.1), [])
+  const dust = useMemo(() => regolithMaps(), [])
+  useEffect(() => () => { dust.diffuse.dispose(); dust.relief.dispose() }, [dust])
 
   return <>
     <mesh geometry={terrain.geometry} receiveShadow>
       <bufferAttribute attach="geometry-attributes-color" args={[terrain.colors, 3]} />
-      <meshStandardMaterial map={dust} vertexColors roughness={1} />
+      <meshStandardMaterial map={dust.diffuse} bumpMap={dust.relief} bumpScale={.048} vertexColors roughness={1} />
     </mesh>
-    {rocks.map(({ x, z, size }, index) => <mesh key={index} position={[x, terrainHeight(x, z) + size * .24 - craterDepthAt(x, z, impacts), z]} rotation={[.3, index * .41, .37]} scale={[1.5, .77, .95]} castShadow>
-      <dodecahedronGeometry args={[size, 0]} />
-      <meshStandardMaterial color={index % 3 ? '#676c7a' : '#a09b9a'} roughness={1} />
-    </mesh>)}
+    <BoulderField impacts={impacts} />
     <Stars radius={105} depth={16} count={650} factor={2.4} saturation={0} fade speed={0} />
+  </>
+}
+
+const rockPalette = ['#6a6862', '#555856', '#85817a', '#9c8f7e', '#494b4a']
+
+function BoulderField({ impacts }: { impacts: readonly Impact[] }) {
+  const large = useRef<InstancedMesh>(null)
+  const pebbles = useRef<InstancedMesh>(null)
+  const rock = useMemo(() => {
+    const geometry = new DodecahedronGeometry(1, 1)
+    const vertices = geometry.attributes.position
+    for (let i = 0; i < vertices.count; i++) {
+      const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i)
+      const form = .82 + .19 * Math.sin(x * 4.5 + z * 3) * Math.sin(7 * y - z * 4)
+      vertices.setXYZ(i, x * form, y * form + .065 * Math.sin(8 * x + y * 3), z * form)
+    }
+    geometry.computeVertexNormals()
+    return geometry
+  }, [])
+  const pebble = useMemo(() => new IcosahedronGeometry(1, 0), [])
+  useEffect(() => () => { rock.dispose(); pebble.dispose() }, [rock, pebble])
+  const field = useMemo(() => {
+    const next = random(214)
+    const around = (count: number, near: number, far: number, small: boolean) => Array.from({ length: count }, (_, i) => {
+      const angle = i * 2.39996 + next() * .62
+      const radius = near + next() ** .77 * (far - near)
+      const x = Math.cos(angle) * radius * 1.16, z = Math.sin(angle) * radius
+      const size = small ? .019 + next() ** 2 * .11 : .16 + next() ** 2.75 * 1.19
+      return { x, z, size, turn: next() * 6.28, stretch: .64 + next() * .58, tint: rockPalette[Math.floor(next() * rockPalette.length)] }
+    })
+    return [around(220, 10, 55, false).filter(({ x, z }) => Math.hypot(x + .8, z - 10.8) > 3.1 && Math.abs(x + 11.6) + Math.abs(z - 3.4) > 2), around(660, 2.8, 35, true)]
+  }, [])
+
+  useLayoutEffect(() => {
+    const transform = new Object3D()
+    const tint = new Color()
+    for (const [i, mesh] of [large.current, pebbles.current].entries()) {
+      if (!mesh) continue
+      field[i].forEach(({ x, z, size, stretch, turn, tint: color }, index) => {
+        transform.position.set(x, terrainHeight(x, z) + size * .23 - craterDepthAt(x, z, impacts), z)
+        transform.rotation.set(.19 * Math.sin(turn), turn, .34 * Math.cos(turn))
+        transform.scale.set(size * 1.36, size * stretch, size * .98)
+        transform.updateMatrix()
+        mesh.setMatrixAt(index, transform.matrix)
+        mesh.setColorAt(index, tint.set(color))
+      })
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.computeBoundingSphere()
+    }
+  }, [field, impacts])
+
+  return <>
+    <instancedMesh ref={large} args={[rock, undefined, field[0].length]} castShadow receiveShadow><meshStandardMaterial roughness={.97} flatShading /></instancedMesh>
+    <instancedMesh ref={pebbles} args={[pebble, undefined, field[1].length]} receiveShadow><meshStandardMaterial roughness={1} flatShading /></instancedMesh>
   </>
 }
 
@@ -395,7 +419,7 @@ function TaskBeacon({ station, onSelect }: { station: Station; onSelect: (statio
   </group>
 }
 
-export default function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, onSelect, onUnavailable, onReady,
+function Scene({ view, cue, replay, light, world, reduceMotion, zoom, taskStation, onSelect, onUnavailable, onReady,
   helmet, room, night, lamp, paused, arrival, onArrivalEnd, avionics, consoleContent, pilot, onFix, onStep, impacts, incoming }: Props) {
   const shadow = night || light === 'Ridge shadow'
   const storm = light === 'Solar alert'
@@ -403,13 +427,13 @@ export default function Scene({ view, cue, replay, light, world, reduceMotion, z
   const motion = (run: boolean) => ({ run, replay: `${cue?.key ?? ''}/${replay}`, still: reduceMotion })
   const model = (station: Station, markerRadius: number) => ({ station, markerRadius, selected: !helmet && view.station === station, onSelect })
   return <Canvas frameloop="demand" dpr={[1, 1.75]} shadows camera={{ position: home, fov: 37, near: .1, far: 185 }}
-    gl={{ antialias: true, powerPreference: 'low-power' }} onCreated={onReady}>
+    gl={{ antialias: true, powerPreference: 'high-performance' }} onCreated={onReady}>
     <WatchContext onUnavailable={onUnavailable} />
     {!room && <>
     <color attach="background" args={[helmet ? '#03050c' : storm ? '#171625' : '#101621']} />
-    <fog attach="fog" args={[helmet ? '#080b14' : storm ? '#1d1d2f' : '#171e2d', arrival ? 72 : 35, 110]} />
-    <hemisphereLight args={['#ceddff', '#696473', night ? .19 : shadow ? 1.13 : 1.37]} />
-    <directionalLight position={sunPosition} intensity={night ? .08 : shadow ? .65 : storm ? 1.5 : 2.37} color={shadow ? '#c7d5fa' : '#fff0d4'}
+    <fog attach="fog" args={[helmet ? '#080b14' : storm ? '#1d1d2f' : '#171e2d', arrival ? 72 : 45, 116]} />
+    <hemisphereLight args={['#ceddff', '#696473', night ? .19 : shadow ? 1.04 : 1.19]} />
+    <directionalLight position={sunPosition} intensity={night ? .08 : shadow ? .65 : storm ? 1.5 : 2.37} color={shadow ? '#c7d5fa' : '#fff3dc'}
       castShadow shadow-mapSize={[2048, 2048]} shadow-camera-left={-21} shadow-camera-right={21}
       shadow-camera-top={18} shadow-camera-bottom={-18} shadow-normalBias={.035} />
     <directionalLight position={[8, 5, -10]} intensity={night ? .13 : shadow ? .48 : .61} color={storm ? '#b29de0' : '#8daae3'} />
@@ -447,3 +471,5 @@ export default function Scene({ view, cue, replay, light, world, reduceMotion, z
       : <Camera view={view} zoom={zoom} reduceMotion={reduceMotion} cue={cue} />}
   </Canvas>
 }
+
+export default memo(Scene)

@@ -160,6 +160,7 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
   const [impactOpen, setImpactOpen] = useState(false)
   const [sandboxCraters, setSandboxCraters] = useState<Impact[]>(readSandboxHistory)
   const [taskOpen, setTaskOpen] = useState(false)
+  const openTask = useCallback(() => setTaskOpen(true), [])
   const [panel, setPanel] = useState<Panel | null>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const viewerRef = useRef<HTMLElement>(null)
@@ -301,7 +302,7 @@ function Game({ initialMission, onTitle }: { initialMission: Mission; onTitle: (
             flight={transmission} viewerRef={viewerRef} incoming={incoming} replay={replay} task={task} taskDone={taskDone} paused={tabletOpen || taskOpen || impactOpen || recap === 'open'}
             audioOn={audioOn} playSound={play} onAudio={() => { if (!audioOn) play('accept', 1, true); setAudioOn(!audioOn) }}
             onLanderReady={() => setMission(previous => ({ ...previous, landerReady: true }))}
-            onOpenTask={() => setTaskOpen(true)}
+            onOpenTask={openTask}
             onReplay={() => setReplay(value => value + 1)}
             onBriefing={() => { if (reviewing) setRecap('open'); else { play('tablet'); setTabletOpen(true) } }} onSceneState={setSceneState} />
 
