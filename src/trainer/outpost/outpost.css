@@ -14,7 +14,7 @@
 }
 
 .outpost-viewer.exploring .outpost {
-  height: clamp(315px, 35vw, 459px);
+  height: clamp(410px, 60vh, 610px);
   border-radius: 11px 11px 0 0;
 }
 
@@ -52,33 +52,91 @@
   font-size: 13px;
 }
 
-.outpost-mode {
+.outpost-task-callout {
   position: absolute;
   top: 19px;
   right: 20px;
-  z-index: 2;
+  z-index: 3;
+  max-width: calc(100% - 170px);
 }
 
-.outpost-mode button, .outpost-camera button {
+.outpost-task-callout button {
+  padding: 9px 11px;
+  background: #edebff;
+  color: #302b67;
+  border: 1px solid #d8d1ff;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  line-height: 1.25;
+}
+
+.outpost-task-callout button:hover {
+  background: #fff;
+}
+
+.outpost-task-callout button:focus-visible {
+  outline-color: #ebe9ff;
+}
+
+.outpost-task-callout svg {
+  flex: none;
+}
+
+.outpost-task-callout small, .outpost-task-callout strong {
+  display: block;
+}
+
+.outpost-task-callout small {
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+
+.outpost-task-callout strong {
+  font-size: 13px;
+}
+
+.outpost-beacon {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  background: #e6ddff;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 13px #aa90f5b5;
+  color: #342b6a;
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.station-task-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #7864bc;
+  flex: none;
+}
+
+.outpost-camera button {
   min-height: 38px;
   display: inline-flex;
   justify-content: center;
   align-items: center;
-  gap: 7px;
   border: 1px solid #9eaed080;
   border-radius: 6px;
   background: #1b2339;
   color: #fbfbff;
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 700;
 }
 
-.outpost-mode button:hover, .outpost-camera button:hover {
+.outpost-camera button:hover {
   background: #38466c;
 }
 
-.outpost-mode button:focus-visible, .outpost-camera button:focus-visible {
+.outpost-camera button:focus-visible {
   outline-color: #e0e4ff;
 }
 
@@ -166,15 +224,39 @@
 
 @media (max-width: 780px) {
   .outpost-viewer { grid-row: 1; }
-  .outpost-mode { right: 13px; top: 13px; }
+  .outpost-task-callout { right: 13px; top: 13px; }
   .outpost-camera { right: 13px; bottom: 12px; }
   .outpost-tools { padding-inline: 10px; }
   .outpost-description { flex-wrap: wrap; gap: 1px; }
 }
 
 @media (max-width: 530px) {
-  .outpost-viewer.exploring .outpost { height: 255px; }
+  .outpost-viewer.exploring .outpost { height: clamp(310px, 46vh, 380px); }
   .outpost-viewer.exploring figcaption strong { font-size: 32px; }
   .outpost-stations button { min-height: 42px; padding-inline: 6px; }
   .outpost-camera button { width: 40px; min-height: 40px; }
+}
+
+@media (max-width: 530px) {
+  .outpost-task-callout { max-width: calc(100% - 130px); }
+  .outpost-task-callout button { padding: 7px 8px; min-height: 44px; }
+  .outpost-task-arrow { display: none; }
+}
+
+.briefing-task {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1px 10px;
+  margin-top: 11px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 365px) {
+  .site-header nav { gap: 2px; }
+  .site-header .nav-button { width: 38px; }
 }

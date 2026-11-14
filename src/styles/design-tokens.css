@@ -1,6 +1,6 @@
 /* ==========================================================================
-   LUNAR FRONTIER 2.0 — Design Tokens & Pure VisionOS Frosted Glass
-   Claude Editorial (Playfair Display) + VisionOS Frosted Glass + NASA Credibility
+   LUNAR FRONTIER 2.0 — Design Tokens & Crisp macOS Frosted Glass
+   Claude Editorial (Playfair Display) + macOS Glass Surfaces (18-20px)
    ========================================================================== */
 
 :root {
@@ -10,13 +10,13 @@
   --bg-surface: #FFFFFF;
   --bg-surface-subtle: #EDF3F9;
 
-  /* Genuine VisionOS Frosted Glass Layers */
-  --glass-bg-nav: rgba(255, 255, 255, 0.45);
-  --glass-bg-card: rgba(255, 255, 255, 0.55);
-  --glass-bg-elevated: rgba(255, 255, 255, 0.72);
-  --glass-bg-drawer: rgba(255, 255, 255, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.65);
-  --glass-border-subtle: rgba(255, 255, 255, 0.35);
+  /* Genuine VisionOS / macOS Frosted Glass Layers */
+  --glass-bg-nav: rgba(255, 255, 255, 0.55);
+  --glass-bg-card: rgba(255, 255, 255, 0.65);
+  --glass-bg-elevated: rgba(255, 255, 255, 0.78);
+  --glass-bg-drawer: rgba(255, 255, 255, 0.82);
+  --glass-border: rgba(255, 255, 255, 0.75);
+  --glass-border-subtle: rgba(255, 255, 255, 0.45);
   --glass-border-highlight: rgba(255, 255, 255, 0.95);
 
   /* Typography & High-Contrast Editorial Ink */
@@ -65,12 +65,13 @@
   --shadow-glass-lg: 0 24px 48px -8px rgba(18, 40, 62, 0.14), 0 4px 16px rgba(18, 40, 62, 0.06);
   --shadow-glass-glow: 0 0 24px rgba(255, 255, 255, 0.7);
 
-  /* Geometry */
+  /* Geometry - Crisp macOS Window Style (18px - 20px) */
   --radius-sm: 8px;
   --radius-md: 14px;
-  --radius-lg: 20px;
-  --radius-xl: 28px;
-  --radius-pill: 9999px;
+  --radius-mac: 18px;
+  --radius-window: 20px;
+  --radius-xl: 20px;
+  --radius-pill: 14px;
 
   /* Typography Stacks */
   --font-serif: 'Playfair Display', Georgia, Cambria, serif;
@@ -99,14 +100,14 @@ h1, h2, .editorial-heading {
   letter-spacing: -0.015em;
 }
 
-/* Genuine Apple VisionOS Frosted Glass Components */
+/* Genuine macOS Glass Window Panels (18-20px radius, crisp & elegant) */
 .glass-nav {
   background: var(--glass-bg-nav);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass-md);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-mac);
 }
 
 .glass-floating-card {
@@ -115,7 +116,7 @@ h1, h2, .editorial-heading {
   -webkit-backdrop-filter: blur(24px) saturate(170%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-glass-md);
-  border-radius: var(--radius-xl);
+  border-radius: var(--radius-mac);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s ease;
 }
 
@@ -125,6 +126,7 @@ h1, h2, .editorial-heading {
   -webkit-backdrop-filter: blur(36px) saturate(190%);
   border: 1px solid var(--glass-border-highlight);
   box-shadow: var(--shadow-glass-lg);
+  border-radius: var(--radius-window);
 }
 
 .glass-subcard {
@@ -142,12 +144,13 @@ h1, h2, .editorial-heading {
   transform: translateY(-1px);
 }
 
-/* Distinct Action Buttons */
+/* Distinct Action Buttons (macOS 14px radius) */
 .btn-done-green {
   background: var(--action-green);
   color: #FFFFFF;
   border: 1px solid rgba(255, 255, 255, 0.4);
   box-shadow: 0 4px 14px rgba(30, 142, 98, 0.3);
+  border-radius: 14px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .btn-done-green:hover {
@@ -161,7 +164,7 @@ h1, h2, .editorial-heading {
   backdrop-filter: blur(16px);
   border: 1px solid var(--glass-border);
   color: var(--text-primary);
-  border-radius: var(--radius-pill);
+  border-radius: 14px;
   box-shadow: var(--shadow-glass-sm);
   transition: all 0.2s ease;
 }

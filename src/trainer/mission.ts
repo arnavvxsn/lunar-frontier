@@ -1,4 +1,12 @@
+import { resolveRadar } from './impact/defense'
+import type { RadarState } from './impact/defense'
+
+import { weatherArchive } from './weather/archive'
+import type { SolarRecord, WeatherId } from './weather/archive'
+
 export const TARGET_SAMPLES = 3
+export const TASK_POWER_SAVINGS = 3
+export const LANDER_STORM_SUPPORT = 6
 export const SIGNAL_DELAY_MS = 2560
 
 const weatherReport = 'https://kauai.ccmc.gsfc.nasa.gov/DONKI/view/Alert/30944/1'
@@ -16,7 +24,7 @@ export const sources = {
 }
 
 export type Source = (typeof sources)[keyof typeof sources]
-export type ScenarioId = 'first-light' | 'early-warning'
+export type ScenarioId = 'first-light' | 'early-warning' | WeatherId
 export type Resource = 'power' | 'oxygen' | 'safety'
 export type ShiftId = 'sunlight' | 'prepare' | 'crops' | 'storm' | 'repair' | 'radio'
 export type IconId = 'battery' | 'wind' | 'rover' | 'shield' | 'sprout' | 'lab' | 'radio' | 'clock' | 'moon'
@@ -67,9 +75,22 @@ type Scenario = {
   particleDate: string
   stormPower: number
   extraExposure: number
+  event?: WeatherId
+}
+
+function archiveScenario(id: WeatherId): Scenario {
+  const event = weatherArchive[id]
+  const order: ShiftId[] = ['sunlight', 'prepare', 'crops', 'repair', 'radio']
+  order.splice(event.alertShift, 0, 'storm')
+  return { id, title: event.title, description: event.brief, order, power: event.power, oxygen: event.oxygen,
+    particleDate: event.date, stormPower: event.stormPower, extraExposure: event.exposure, event: id }
 }
 
 export const scenarios: Record<ScenarioId, Scenario> = {
+  gannon: archiveScenario('gannon'),
+  september: archiveScenario('september'),
+  march91: archiveScenario('march91'),
+  apollo: archiveScenario('apollo'),
   'first-light': {
     id: 'first-light', title: 'First light', description: 'Get the outpost running before a solar storm.',
     order: ['sunlight', 'prepare', 'crops', 'storm', 'repair', 'radio'],
@@ -106,7 +127,7 @@ export const shifts: Record<ShiftId, Shift> = {
     lesson: 'Extra material between astronauts and fast-moving solar particles can reduce how much radiation reaches the crew.',
     choices: [
       { id: 'reinforce', icon: 'shield', title: 'Reinforce the shelter', description: 'Use the powered lift to stack supplies around the shelter before the storm.',
-        outcome: 'The shelter is reinforced. Every option during the storm will now expose the crew to fewer particles in the simulation.', power: -10, reinforce: true },
+        outcome: 'The shelter is reinforced. The added shielding will help anyone who stays inside during the storm.', power: -10, reinforce: true },
       { id: 'save', icon: 'battery', title: 'Cut nonessential power', description: 'Switch off the lab and the lift. Keep basic shelter protection.',
         outcome: 'You stretched the battery through the shadow. The shelter still has its basic shielding.', power: 7 },
       { id: 'fill', icon: 'wind', title: 'Fill the air tanks', description: 'Spend battery power on oxygen now. Keep the shelter as it is.',
@@ -182,6 +203,11 @@ export type Mission = {
   sent: number
   shield: boolean
   crop: boolean
+  record?: SolarRecord
+  recordFromApi?: boolean
+  radar?: RadarState
+  landerReady: boolean
+  tasks: readonly ShiftId[]
   log: Outcome[]
 }
 
@@ -196,13 +222,16 @@ export type Outcome = {
   sent: number
   shield: boolean
   crop: boolean
+  taskSavings: number
+  landerSupport: number
+  impactNotes?: string[]
   status: 'active' | 'success' | 'partial' | 'aborted'
   alert?: string
 }
 
-export function startMission(scenario: ScenarioId): Mission {
+export function startMission(scenario: ScenarioId, observation?: { record: SolarRecord; fromApi: boolean }): Mission {
   const { power, oxygen } = scenarios[scenario]
-  return { scenario, resources: { power, oxygen, safety: 78 }, samples: 0, sent: 0, shield: false, crop: false, log: [] }
+  return { scenario, record: observation?.record, recordFromApi: observation?.fromApi, resources: { power, oxygen, safety: 78 }, samples: 0, sent: 0, shield: false, crop: false, landerReady: false, tasks: [], log: [] }
 }
 
 export function currentShift(mission: Mission): Shift {
@@ -210,10 +239,19 @@ export function currentShift(mission: Mission): Shift {
   return shifts[order[Math.min(mission.log.length, order.length - 1)]]
 }
 
+export function completeTask(mission: Mission, shift: ShiftId): Mission {
+  const latest = mission.log.at(-1)
+  if (latest && latest.status !== 'active') return mission
+  if (currentShift(mission).id !== shift || mission.tasks.includes(shift)) return mission
+  return { ...mission, tasks: [...mission.tasks, shift] }
+}
+
 export function baseBudget(mission: Mission, shift: Shift) {
   const cropSavings = shift.id === 'repair' && mission.crop ? 18 : 0
   const power = shift.id === 'storm' ? scenarios[mission.scenario].stormPower : shift.power
-  return { power: power + cropSavings, oxygen: -12, cropSavings }
+  const taskSavings = mission.tasks.includes(shift.id) ? TASK_POWER_SAVINGS : 0
+  const landerSupport = shift.id === 'storm' && mission.landerReady ? LANDER_STORM_SUPPORT : 0
+  return { power: power + cropSavings + taskSavings + landerSupport, oxygen: -12, cropSavings, taskSavings, landerSupport }
 }
 
 function clamp(value: number) {
@@ -224,17 +262,20 @@ export function forecast(mission: Mission, shift: Shift, choice: Choice): Outcom
   const base = baseBudget(mission, shift)
   const exposure = choice.exposure?.[mission.shield ? 1 : 0] ?? 0
   const stormPenalty = exposure > 0 && choice.id !== 'shelter' ? scenarios[mission.scenario].extraExposure : 0
+  const effect = mission.radar ? resolveRadar(mission.radar, mission.log.length) : null
+  const cropLost = effect?.damage.includes('greenhouse') ?? false
   const resources = {
-    power: clamp(mission.resources.power + base.power + choice.power),
-    oxygen: clamp(mission.resources.oxygen + base.oxygen + (choice.oxygen ?? 0)),
-    safety: clamp(mission.resources.safety - exposure - stormPenalty),
+    power: clamp(mission.resources.power + base.power + choice.power - (effect?.power ?? 0) - (cropLost ? base.cropSavings : 0)),
+    oxygen: clamp(mission.resources.oxygen + base.oxygen + (choice.oxygen ?? 0) - (effect?.oxygen ?? 0)),
+    safety: clamp(mission.resources.safety - exposure - stormPenalty - (effect?.safety ?? 0)),
   }
   const delta = {
     power: resources.power - mission.resources.power,
     oxygen: resources.oxygen - mission.resources.oxygen,
     safety: resources.safety - mission.resources.safety,
   }
-  const samples = choice.samples ?? 0
+  const roverRun = choice.id === 'rover' || choice.id === 'outside'
+  const samples = Math.max(0, (choice.samples ?? 0) - (roverRun ? effect?.samplesLost ?? 0 : 0))
   const alert = resources.power === 0 ? 'The battery ran out. The crew switched to emergency backup.'
     : resources.oxygen === 0 ? 'The air tanks ran out. The crew switched to emergency air.'
       : resources.safety === 0 ? 'Crew exposure hit the training limit. Mission Control recalled the crew.'
@@ -246,8 +287,8 @@ export function forecast(mission: Mission, shift: Shift, choice: Choice): Outcom
     shift: shift.id, choice: choice.id, title: choice.title,
     message: alert ?? (choice.send && sent === 0 ? 'Earth received the crew’s status. There were no research samples on board to send.' : choice.outcome),
     resources, delta, samples: alert ? 0 : samples, sent,
-    shield: choice.reinforce ?? false, crop: choice.grow ?? false,
-    status, alert,
+    shield: choice.reinforce ?? false, crop: !!choice.grow && !cropLost,
+    taskSavings: base.taskSavings, landerSupport: base.landerSupport, impactNotes: effect?.notes, status, alert,
   }
 }
 
@@ -260,13 +301,15 @@ export function commitChoice(mission: Mission, choiceId: string): Mission {
   if (!choice) return mission
 
   const outcome = forecast(mission, shift, choice)
+  const radar = mission.radar ? resolveRadar(mission.radar, mission.log.length).next : undefined
   return {
     ...mission,
     resources: outcome.resources,
+    radar,
     samples: mission.samples + outcome.samples,
     sent: mission.sent + outcome.sent,
     shield: mission.shield || outcome.shield,
-    crop: mission.crop || outcome.crop,
+    crop: (!!mission.crop || outcome.crop) && !radar?.damage.includes('greenhouse'),
     log: [...mission.log, outcome],
   }
 }

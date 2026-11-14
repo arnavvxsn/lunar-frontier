@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { ArrowRight, ArrowUpRight, BatteryCharging, BookOpen, Check, FlaskConical, RotateCcw, Shield, TriangleAlert, Wind } from 'lucide-react'
 import { scenarios, shifts, TARGET_SAMPLES } from './mission'
-import type { Mission, Outcome } from './mission'
+import type { Mission, Outcome, Source } from './mission'
 import './shift-recap.css'
 
 const meters = [
@@ -13,14 +13,15 @@ const meters = [
 const number = (value: number) => String(value).padStart(2, '0')
 const change = (value: number) => value > 0 ? `+${value}` : value < 0 ? `−${-value}` : 'No change'
 
-export default function ShiftRecap({ mission, outcome, open, onReplay, onContinue }: {
-  mission: Mission; outcome: Outcome; open: boolean; onReplay: () => void; onContinue: () => void
+export default function ShiftRecap({ mission, outcome, open, onReplay, onContinue, source }: {
+  source?: Source; mission: Mission; outcome: Outcome; open: boolean; onReplay: () => void; onContinue: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const scenario = scenarios[mission.scenario]
   const completed = mission.log.length
   const shift = shifts[outcome.shift]
+  const lessonSource = source ?? shift.source
   const next = outcome.status === 'active' ? shifts[scenario.order[completed]] : null
   const recalled = outcome.status === 'aborted'
   const StatusIcon = recalled ? TriangleAlert : Check
@@ -78,11 +79,14 @@ export default function ShiftRecap({ mission, outcome, open, onReplay, onContinu
         <div className="recap-detail">
           <div><FlaskConical aria-hidden="true" size={18} /><p><strong>{contact ? 'Samples sent' : 'Samples collected'} · {samples} / {TARGET_SAMPLES} needed</strong>
             {outcome.samples > 0 && <span>+{outcome.samples} this shift</span>}
+            {outcome.taskSavings > 0 && <span>Station task saved {outcome.taskSavings} power in this shift’s budget</span>}
+            {outcome.landerSupport > 0 && <span>Lander backup supplied {outcome.landerSupport} power during the alert</span>}
+            {outcome.impactNotes?.map(note => <span key={note}>{note}</span>)}
             {outcome.shield && <span>Shelter reinforced</span>}
             {outcome.crop && <span>Fresh greens are ready for the repair shift</span>}
           </p></div>
           <div><BookOpen aria-hidden="true" size={18} /><p><strong>Mission science</strong><span>{shift.lesson}</span>
-            <a href={shift.source.url} target="_blank" rel="noreferrer">{shift.source.title} <ArrowUpRight size={13} aria-hidden="true" /></a>
+            <a href={lessonSource.url} target="_blank" rel="noreferrer">{lessonSource.title} <ArrowUpRight size={13} aria-hidden="true" /></a>
           </p></div>
         </div>
 

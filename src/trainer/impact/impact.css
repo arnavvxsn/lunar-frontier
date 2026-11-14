@@ -1,0 +1,54 @@
+.impact-lab { width: min(1180px, 100% - 28px); max-height: 94dvh; }
+.impact-shell { padding: clamp(14px, 3vw, 22px); }
+.impact-heading, .impact-tabs, .impact-target, .impact-history li { display: flex; align-items: center; gap: 8px; }
+.impact-heading, .impact-history li { justify-content: space-between; }
+.impact-heading h2 { font: 400 clamp(40px, 6vw, 60px)/1 var(--serif); }
+.impact-heading h2:focus { outline: none; }
+.impact-tabs { margin: 12px 0; padding-bottom: 5px; border-bottom: 1px solid var(--line); }
+.impact-tabs button { padding: 7px 11px; min-height: 40px; border-radius: 5px; color: var(--indigo); font-weight: 700; font-size: 13px; }
+.impact-tabs button[aria-pressed="true"] { background: #eeedff; }
+.impact-content { display: grid; gap: 9px; }
+.impact-content h3 { font: 400 34px/1.1 var(--serif); }
+.impact-content p, .impact-sources p { color: var(--muted); font-size: 13px; }
+.impact-content .primary-button { justify-self: start; }
+.radar-screen { display: flex; align-items: center; gap: 12px; border-radius: 7px; background: #192540; color: #c6ffe8; padding: 12px; }
+.radar-screen span { display: block; font-size: 12px; }
+.impact-options { display: flex; gap: 8px; flex-wrap: wrap; }
+.impact-options button { border: 1px solid var(--line); border-radius: 5px; padding: 8px 12px; text-align: left; font-weight: 700; font-size: 13px; }
+.impact-options button[aria-pressed="true"] { background: #e5eafb; border-color: #898fc7; }
+.impact-options button:disabled { opacity: .65; }
+.impact-options small { display: block; font-size: 11px; color: var(--muted); }
+.impact-sandbox { display: grid; grid-template-columns: minmax(0, 1fr) 235px; gap: 13px; }
+.impact-map { position: relative; height: clamp(290px, 42vh, 470px); background: #121829; border-radius: 9px; overflow: hidden; }
+.impact-countdown { display: flex; align-items: center; gap: 6px; position: absolute; top: 10px; left: 10px; color: #e9dcff; background: #202841; padding: 5px 8px; border-radius: 5px; font-size: 12px; pointer-events: none; }
+.impact-no-map { padding: 60px 15px; color: #e7e9ff !important; }
+.impact-target { flex-wrap: wrap; margin-top: 6px; }
+.impact-target label { font-size: 12px; }
+.impact-target input[type="number"] { width: 54px; }
+.impact-config { display: grid; align-content: start; gap: 6px; }
+.impact-config label { font-size: 12px; color: var(--muted); font-weight: 700; }
+.impact-config label strong { float: right; color: var(--indigo); }
+.impact-config input, .impact-config select { display: block; width: 100%; }
+.impact-config input[type="number"], .impact-config select, .impact-target input[type="number"] { border: 1px solid #d2d3de; border-radius: 4px; padding: 4px; color: var(--ink); }
+.impact-config input[type="range"] { accent-color: #5347a0; }
+.impact-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.impact-metrics div { border: 1px solid var(--line); border-radius: 5px; padding: 6px; }
+.impact-metrics dt { font-size: 11px; color: var(--muted); }
+.impact-metrics dd { font-size: clamp(13px, 2.1vw, 17px); font-weight: 700; color: var(--indigo); overflow-wrap: anywhere; }
+.impact-seismograph { background: #202841; padding: 9px; color: #dce9fc; border-radius: 5px; font-size: 12px; }
+.impact-seismograph svg { width: 100%; max-height: 65px; }
+.impact-seismograph p { color: #c5cce8; }
+.impact-more summary { cursor: pointer; font-weight: 700; }
+.impact-note { max-width: 85ch; }
+.impact-sources { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 14px; }
+.impact-sources a, .impact-more a { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; margin: 5px 10px 0 0; color: var(--indigo); text-decoration: underline; }
+.impact-history li { border-top: 1px solid var(--line); padding: 5px; font-size: 13px; }
+@media (max-width: 650px) {
+  .impact-sandbox { grid-template-columns: minmax(0, 1fr); }
+  .impact-config { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .impact-tabs { gap: 2px; }
+  .impact-tabs button { padding-inline: 7px; }
+}
+
+.impact-radar-plot { width: 100%; max-height: 160px; background: #101d2b; border-radius: 6px; }
+.impact-config, .impact-target { min-width: 0; }

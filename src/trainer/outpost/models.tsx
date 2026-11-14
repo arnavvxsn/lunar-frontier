@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BufferGeometry, CanvasTexture, DoubleSide, MathUtils, Shape, ExtrudeGeometry, SRGBColorSpace } from 'three'
 import type { Group } from 'three'
-import { stations } from './views'
+import { stationHeight, stations } from './views'
 import type { Position, Station, WorldState } from './views'
 
 const shell = '#d8dce2'
@@ -47,7 +47,7 @@ function Plate({ at, size, color = shell, radius = .07, turn }: {
   </mesh>
 }
 
-function Decal({ at, size, title, accent = '#314771', turn }: {
+export function Decal({ at, size, title, accent = '#314771', turn }: {
   at: Position; size: [number, number]; title: string; accent?: string; turn?: Position
 }) {
   const map = useMemo(() => {
@@ -78,15 +78,6 @@ function Decal({ at, size, title, accent = '#314771', turn }: {
     <meshStandardMaterial map={map} roughness={.78} />
   </mesh>
 }
-
-function curvedVisor() {
-  const shape = new Shape()
-  shape.moveTo(-.2, .005)
-  shape.bezierCurveTo(-.185, .08, .185, .08, .2, .005)
-  shape.bezierCurveTo(.18, -.09, -.18, -.09, -.2, .005)
-  return shape
-}
-const visor = curvedVisor()
 
 function animatedTime(elapsed: number, delta: number, still: boolean, limit: number) {
   return still ? limit : Math.min(limit, elapsed + Math.min(delta, .065))
@@ -453,37 +444,72 @@ export function RadioMast({ powered, motion }: { powered: boolean; motion: Motio
   </>
 }
 
-export function Astronaut({ index, limbs }: { index: number; limbs?: (slot: number, group: Group | null) => void }) {
+const suitSeam = '#8d9aa9'
+const suitJoint = '#485266'
+
+function SuitSegment({ at, radius, length, color = shell, scale = [1, 1, 1] }: {
+  at: Position; radius: number; length: number; color?: string; scale?: Position
+}) {
+  return <mesh position={at} scale={scale} castShadow>
+    <capsuleGeometry args={[radius, length, 5, 12]} />
+    <meshStandardMaterial color={color} roughness={.76} />
+  </mesh>
+}
+
+export function Astronaut({ index, rig }: { index: number; rig: (slot: number, group: Group | null) => void }) {
   const color = stripes[index]
+  const name = ['COMMANDER', 'ENGINEER', 'SCIENCE', 'PILOT'][index]
   return <>
-    <Plate at={[0, .71, -.205]} size={[.36, .47, .29]} radius={.069} color="#a4b1c4" />
-    <Tube at={[-.115, .725, -.363]} radius={.065} length={.327} color="#c4cbd5" />
-    <Tube at={[.115, .725, -.363]} radius={.065} length={.327} color="#c4cbd5" />
-    <Ball at={[0, .716, 0]} radius={.267} scale={[.9, 1.05, .64]} color={shell} />
-    <Tube at={[0, .92, .027]} radius={.171} length={.077} color="#939eae" />
-    <Ball at={[0, 1.064, .056]} radius={.231} scale={[1, 1.02, .97]} color="#e2e5eb" />
-    <Ball at={[0, 1.06, .176]} radius={.203} scale={[1, .79, .63]} color="#523f32" />
-    <mesh position={[0, 1.069, .308]}>
-      <shapeGeometry args={[visor, 25]} />
-      <meshStandardMaterial color="#b5964b" roughness={.205} metalness={.5} />
-    </mesh>
-    <Ball at={[-.069, 1.105, .314]} radius={.038} scale={[1.76, .21, .18]} color="#f7d698" />
-    <Plate at={[0, .746, .162]} size={[.224, .15, .092]} color="#8f9bad" radius={.034} />
-    <Block at={[0, .773, .212]} size={[.136, .049, .017]} color={color} />
-    {[-1, 1].map((side, sideIndex) => <group key={side}>
-      <group position={[side * .221, .798, .02]} ref={node => { limbs?.(sideIndex, node) }}>
-        <mesh position={[side * .046, -.095, .006]} rotation={[0, 0, side * .28]} castShadow>
-          <capsuleGeometry args={[.066, .16, 5, 10]} /><meshStandardMaterial color={shell} />
+    <group position={[0, 1.19, 0]} ref={part => { rig(0, part) }}>
+      <Plate at={[0, .105, -.205]} size={[.4, .51, .27]} radius={.09} color="#a8b4c5" />
+      <Plate at={[0, .081, -.35]} size={[.28, .32, .024]} color={suitSeam} />
+      {[-1, 1].map(side => <Tube key={side} at={[side * .162, .103, -.326]} radius={.034} length={.38} color="#cbd7e6" />)}
+      <SuitSegment at={[0, .102, 0]} radius={.237} length={.15} scale={[1.03, 1, .61]} />
+      <SuitSegment at={[0, -.15, -.017]} radius={.204} length={.075} scale={[1.05, .86, .73]} />
+      <Plate at={[0, -.126, .123]} size={[.387, .071, .042]} color={suitJoint} />
+      <Plate at={[0, .064, .161]} size={[.245, .151, .071]} radius={.033} color="#60738a" />
+      <Decal at={[0, .094, .2]} size={[.186, .064]} title={name} accent={color} />
+      <Block at={[0, .019, .201]} size={[.14, .019, .01]} color={color} />
+      <Tube at={[0, .358, .009]} radius={.149} length={.072} color={suitSeam} />
+      <group position={[0, .489, .012]} ref={part => { rig(1, part) }}>
+        <mesh scale={[.193, .205, .174]} castShadow>
+          <sphereGeometry args={[1, 22, 16]} /><meshStandardMaterial color="#e5eaf0" roughness={.52} />
         </mesh>
-        <Tube at={[side * .074, -.213, .016]} radius={.071} length={.054} color={color} />
-        <Ball at={[side * .077, -.261, .043]} radius={.064} color="#e3e7ed" />
+        <mesh position={[0, .006, .087]} scale={[.167, .117, .128]}>
+          <sphereGeometry args={[1, 22, 16]} />
+          <meshPhysicalMaterial color="#373331" metalness={.43} roughness={.25} clearcoat={1} clearcoatRoughness={.17} />
+        </mesh>
+        <Ball at={[-.064, .05, .194]} radius={.027} scale={[1.85, .29, .27]} color="#ffe6af" />
+        <Ball at={[.062, -.035, .201]} radius={.016} scale={[1.9, .29, .24]} color="#9ab2ce" />
+        {[-1, 1].map(side => <Tube key={side} at={[side * .181, -.043, .03]} radius={.038}
+          length={.023} turn={[0, 0, Math.PI / 2]} color={color} />)}
       </group>
-      <group position={[side * .098, .491, .025]} ref={node => { limbs?.(sideIndex + 2, node) }}>
-        <mesh position={[0, -.151, 0]} castShadow>
-          <capsuleGeometry args={[.079, .253, 5, 10]} /><meshStandardMaterial color={shell} />
-        </mesh>
-        <Ball at={[0, -.182, .052]} radius={.083} scale={[.85, .88, .55]} color="#a9b5c6" />
-        <Plate at={[0, -.375, .075]} size={[.163, .12, .255]} color={dark} radius={.047} />
+      {[-1, 1].map((side, limb) => <group key={side} position={[side * .238, .234, .004]} ref={part => { rig(2 + limb, part) }}>
+        <group rotation={[0, 0, side * .13]}>
+          <Ball at={[0, -.045, 0]} radius={.106} color={shell} scale={[.9, 1, .95]} />
+          <SuitSegment at={[0, -.17, 0]} radius={.073} length={.18} />
+          <Tube at={[side * .013, -.105, .004]} radius={.082} length={.037} color={color} />
+          <group position={[0, -.304, 0]} ref={part => { rig(4 + limb, part) }}>
+            <Ball at={[0, 0, 0]} radius={.069} color={suitJoint} />
+            <SuitSegment at={[0, -.113, .005]} radius={.061} length={.139} />
+            <Plate at={[0, -.124, .064]} size={[.093, .116, .031]} color={limb === 0 ? '#4a6f94' : suitSeam} />
+            <Tube at={[0, -.215, .008]} radius={.059} length={.036} color={color} />
+            <Ball at={[0, -.259, .026]} radius={.067} color="#dee4ea" scale={[.8, 1, .75]} />
+            <Ball at={[-side * .046, -.251, .06]} radius={.025} color="#c4cfdb" />
+          </group>
+        </group>
+      </group>)}
+    </group>
+    {[-1, 1].map((side, limb) => <group key={side} position={[side * .126, .929, -.012]} ref={part => { rig(6 + limb, part) }}>
+      <SuitSegment at={[0, -.207, 0]} radius={.104} length={.344} scale={[1, 1, .89]} />
+      <Tube at={[0, -.295, .005]} radius={.105} length={.039} color={suitSeam} />
+      <group position={[0, -.427, .007]} ref={part => { rig(8 + limb, part) }}>
+        <Ball at={[0, 0, .067]} radius={.106} color="#b0bacc" scale={[.91, .91, .48]} />
+        <SuitSegment at={[0, -.179, .006]} radius={.087} length={.245} />
+        <Plate at={[0, -.204, .081]} size={[.146, .192, .017]} radius={.027} color="#acb9c9" />
+        <Tube at={[0, -.332, .005]} radius={.104} length={.08} color={suitJoint} />
+        <Plate at={[0, -.412, .051]} size={[.21, .159, .302]} radius={.071} color="#bac3cf" />
+        <Plate at={[0, -.48, .057]} size={[.22, .048, .31]} radius={.015} color="#292f3b" />
       </group>
     </group>)}
   </>
@@ -496,7 +522,7 @@ export function StationModel({ station, selected, onSelect, children, markerRadi
     event.stopPropagation()
     if (event.delta < 5) onSelect(station)
   }}>
-    {children}
+    <group scale={[1, stationHeight[station], 1]}>{children}</group>
     {selected && <Ring at={[0, .21, 0]} radius={markerRadius} />}
   </group>
 }
@@ -515,5 +541,63 @@ export function Connections({ powered }: Pick<WorldState, 'powered'>) {
         <Ball at={[0, .35, 0]} radius={.068} color={powered ? cyan : dark} glow={powered ? cyan : undefined} />
       </group>
     })}
+  </>
+}
+
+export function Lander({ ready }: { ready: boolean }) {
+  const beacon = ready ? '#92f6c2' : '#f1ae70'
+  return <>
+    <Tube at={[0, .76, 0]} radius={.72} end={.91} length={.6} color="#4d586d" />
+    <Tube at={[0, 1.23, 0]} radius={1.01} end={.86} length={.49} color="#ac8d59" />
+    <Tube at={[0, 2.18, 0]} radius={1.39} end={1.03} length={1.65} color="#d9dce2" />
+    <Tube at={[0, 3.17, 0]} radius={.8} end={1.41} length={.39} color="#a5b3c6" />
+    <Tube at={[0, 3.52, 0]} radius={.43} end={.81} length={.31} color="#e2e9f5" />
+    <Tube at={[0, 3.83, 0]} radius={.038} length={.47} color={metal} />
+    <Ball at={[0, 4.1, 0]} radius={.09} color={beacon} glow={beacon} />
+    {[.66, 2.24, 3.8, 5.38].map(angle => <group key={angle} rotation={[0, angle, 0]}>
+      <Tube at={[0, .56, 1.44]} radius={.077} length={1.84} turn={[-1.01, 0, 0]} color="#8d9aaf" />
+      <Tube at={[0, .18, 2.06]} radius={.34} length={.14} color="#a5a6b1" />
+      <Tube at={[0, .28, 2.06]} radius={.094} length={.23} color="#535b73" />
+      <Plate at={[0, 1.19, .855]} size={[.5, .45, .28]} color="#b49a6b" />
+      <Plate at={[0, 2.32, 1.243]} size={[.65, .39, .11]} color="#202c43" turn={[-.17, 0, 0]} />
+      <Block at={[0, 2.33, 1.304]} size={[.51, .278, .025]} turn={[-.17, 0, 0]} color="#7f9fc9" />
+    </group>)}
+    <group rotation={[0, -Math.PI / 2, 0]}>
+      <Plate at={[0, 1.86, 1.26]} size={[.79, 1.13, .19]} color="#657992" />
+      <Plate at={[0, 1.872, 1.369]} size={[.58, .91, .045]} color="#becbdd" />
+      <Decal at={[0, 2.05, 1.401]} title="CREW HATCH" size={[.42, .15]} />
+      {[-.34, .34].map(x => <Tube key={x} at={[x, .83, 1.65]} radius={.034} length={1.55} turn={[-.32, 0, 0]} color={metal} />)}
+      {Array.from({ length: 6 }, (_, index) => <Block key={index} at={[0, .28 + index * .224, 1.89 - index * .073]}
+        size={[.68, .047, .1]} color={metal} />)}
+    </group>
+  </>
+}
+
+export function SurfaceEquipment({ powered }: { powered: boolean }) {
+  return <>
+    <group position={[-8.75, 0, .8]}>
+      <Platform width={2.05} depth={1.55} />
+      <Plate at={[0, .96, 0]} size={[1.32, 1.5, 1.12]} radius={.12} color="#718197" />
+      <Decal at={[0, 1.43, .572]} title="COOLANT" size={[.77, .27]} />
+      {Array.from({ length: 7 }, (_, index) => <Block key={index} at={[0, .47 + index * .093, .578]} size={[1.05, .038, .033]} color="#29384d" />)}
+      <Tube at={[.72, .83, .34]} radius={.08} length={1.23} color="#b89661" />
+      <Block at={[0, 1.71, .27]} size={[.28, .044, .13]} color={powered ? '#a1dfed' : dark} glow={powered ? '#50a3c1' : undefined} />
+    </group>
+    <group position={[8.8, 0, -1.1]}>
+      <Platform width={1.7} depth={1.62} />
+      {[-.36, .36].map(x => <group key={x}>
+        <Tube at={[x, .95, 0]} radius={.31} length={1.4} color="#9cabbd" />
+        <Ball at={[x, 1.65, 0]} radius={.31} scale={[1, .43, 1]} color="#c0cdd7" />
+        <Tube at={[x, .74, 0]} radius={.325} length={.08} color="#506786" />
+      </group>)}
+      <Tube at={[0, 1.81, 0]} radius={.054} length={.84} turn={[0, 0, Math.PI / 2]} color="#a07950" />
+      <Plate at={[0, .5, .398]} size={[1.16, .31, .17]} color="#546783" />
+      <Decal at={[0, .51, .49]} title="WATER" size={[.63, .19]} />
+    </group>
+    <group position={[5.8, 0, -8.5]}>
+      <Tube at={[0, .6, 0]} radius={.13} end={.23} length={1.2} color="#737e8e" />
+      <Plate at={[0, 1.28, 0]} size={[.76, .27, .54]} color="#5a708c" />
+      <Ball at={[0, 1.47, 0]} radius={.083} color={powered ? '#b2e8f6' : dark} glow={powered ? '#7adef5' : undefined} />
+    </group>
   </>
 }

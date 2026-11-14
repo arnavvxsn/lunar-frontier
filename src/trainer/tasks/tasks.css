@@ -1,0 +1,351 @@
+.station-task {
+  width: min(100% - 26px, 590px);
+}
+
+.task-window {
+  padding: clamp(15px, 4vw, 25px);
+}
+
+.task-header, .task-footer, .task-dial-heading, .task-dial-controls, .task-control, .task-science summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-header {
+  align-items: start;
+}
+
+.task-header h2 {
+  font: 400 clamp(37px, 6vw, 51px)/.98 var(--serif);
+  margin: 5px 0 0;
+}
+
+.task-header h2:focus {
+  outline: none;
+}
+
+.task-instruction {
+  margin: 12px 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.task-console {
+  padding: 13px;
+  background: #151b32;
+  color: #f2f2ff;
+  border-radius: 8px;
+}
+
+.task-dial-heading strong {
+  display: block;
+  font-size: 25px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.task-dial-heading > div:last-child {
+  text-align: right;
+  color: #b0e8cf;
+}
+
+.task-dial-heading span, .task-coordinate {
+  font-size: 12px;
+  color: #cbd2eb;
+}
+
+.task-dial-controls {
+  margin: 12px 0;
+}
+
+.task-dial-controls input {
+  width: 100%;
+  cursor: pointer;
+  accent-color: #c1b8ff;
+}
+
+.task-dial-controls button, .task-control, .task-route button {
+  border: 1px solid #7e91c55e;
+  background: #27314f;
+  border-radius: 5px;
+  min-height: 44px;
+}
+
+.task-dial-controls button {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+}
+
+.task-console button:hover:not(:disabled), .task-route button[aria-current] {
+  background: #484a78;
+}
+
+.task-console :focus-visible {
+  outline-color: #d0c9ff;
+}
+
+.task-signal {
+  height: 6px;
+  border-radius: 5px;
+  background: #323d59;
+  overflow: hidden;
+}
+
+.task-signal span {
+  display: block;
+  height: 100%;
+  background: #99e0be;
+  transition: width 150ms ease;
+}
+
+.task-switches, .task-sequence {
+  display: grid;
+  gap: 7px;
+}
+
+.task-control {
+  width: 100%;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.task-control[aria-pressed="true"], .task-control:disabled {
+  background: #304e53;
+  border-color: #86d1b5;
+  color: #d7ffef;
+}
+
+.task-control small {
+  display: block;
+  font-size: 11px;
+  color: #c8d0e9;
+}
+
+.task-indicator {
+  font-size: 11px;
+  font-weight: 700;
+  color: #dae2fa;
+}
+
+.task-route {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.task-route button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 3px;
+  font-size: clamp(9px, 2.7vw, 12px);
+  min-height: 52px;
+  color: #d0f0e8;
+}
+
+.task-route button.exposed {
+  color: #ffdbcb;
+  background: #3e2d39;
+  border-style: dashed;
+}
+
+.task-route button[aria-current] {
+  color: #fff;
+  border-color: #d0c9ff;
+  border-width: 2px;
+}
+
+.task-coordinate {
+  margin-top: 7px;
+}
+
+.task-feedback {
+  min-height: 21px;
+  margin: 5px 0;
+  font-size: 13px;
+  color: #7c3d21;
+}
+
+.task-science {
+  border-block: 1px solid var(--line);
+  font-size: 13px;
+  padding: 8px 0;
+}
+
+.task-science summary {
+  justify-content: start;
+  flex-wrap: wrap;
+  cursor: pointer;
+  color: var(--indigo);
+}
+
+.task-science summary::before {
+  content: "+";
+  font-weight: 700;
+}
+
+.task-science[open] summary::before {
+  content: "−";
+}
+
+.task-science p {
+  margin: 6px 0;
+  color: var(--muted);
+}
+
+.task-science a, .field-data-detail a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--indigo);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.task-footer {
+  justify-content: end;
+  margin-top: 12px;
+}
+
+.task-footer span {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.task-footer .primary-button {
+  white-space: nowrap;
+}
+
+.task-complete {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #cee2d8;
+  border-radius: 7px;
+  background: #ebf5ef;
+  color: #225643;
+}
+
+.task-complete svg {
+  flex: none;
+}
+
+.task-complete p {
+  margin-block: 5px;
+  font-size: 14px;
+}
+
+.field-data-list {
+  display: grid;
+  gap: 8px;
+  margin-block: 12px;
+}
+
+.field-data-detail {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.field-data-detail summary {
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.field-data-detail summary strong {
+  color: var(--indigo);
+  margin-left: 5px;
+}
+
+.field-data-detail p {
+  margin-block: 4px;
+}
+
+.task-map {
+  width: min(100%, 290px);
+  margin: 10px 0 6px;
+}
+
+.task-map img {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.task-map figcaption {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.task-dial-visual {
+  height: 80px;
+  border-radius: 5px;
+  background: #202a46;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #d5dbf5;
+  font-size: 12px;
+  font-weight: 700;
+  overflow: hidden;
+}
+
+.training-sun {
+  position: absolute;
+  left: 19%;
+  top: 22px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff0a8;
+  box-shadow: 0 0 17px #ffe0ab90;
+}
+
+.panel-mast {
+  position: absolute;
+  left: 57%;
+  top: 36px;
+  width: 6px;
+  height: 33px;
+  background: #a4b1cf;
+}
+
+.training-panel {
+  position: absolute;
+  top: 40px;
+  left: calc(57% + 3px);
+  width: 91px;
+  height: 21px;
+  border: 2px solid #b1b9df;
+  background: repeating-linear-gradient(90deg, #798bd3 0 1px, #374c97 1px 14px);
+  box-shadow: 0 0 8px #87a5ff5e;
+  transition: transform 150ms ease;
+}
+
+.task-dial-visual.radio {
+  padding: 0 15px;
+}
+
+.task-dial-visual.radio > div {
+  flex: 1;
+  height: 2px;
+  background: #7a85ac;
+  position: relative;
+}
+
+.task-dial-visual.radio i {
+  position: absolute;
+  top: -5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #c4eaff;
+  box-shadow: 0 0 12px #80c4fb;
+  transition: left 150ms ease;
+}

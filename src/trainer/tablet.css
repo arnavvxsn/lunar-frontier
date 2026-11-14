@@ -1,0 +1,91 @@
+.mission-tablet {
+  position: fixed;
+  inset: 0;
+  width: min(1120px, calc(100vw - 52px));
+  height: min(790px, calc(100dvh - 46px));
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 10px solid #142136;
+  border-radius: 20px;
+  background: #f3f6fb;
+  box-shadow: 0 0 0 1px #63819c, 0 22px 80px #020810bc;
+  transform-origin: center bottom;
+}
+.mission-tablet[open] { animation: tablet-rise 360ms cubic-bezier(.19,.82,.27,1) both; }
+.mission-tablet::backdrop { background: #0710248c; }
+.tablet-device { height: 100%; display: grid; grid-template-rows: auto minmax(0,1fr) 19px; overflow: hidden; }
+.tablet-toolbar {
+  display: flex; align-items: center; gap: 10px; justify-content: space-between;
+  color: #e7f3ff; background: #172a42; padding: 8px 14px; border-bottom: 1px solid #365571;
+}
+.tablet-title, .tablet-telemetry, .tablet-telemetry span { display: flex; align-items: center; gap: 7px; }
+.tablet-title { font-size: 16px; font-weight: 700; white-space: nowrap; }
+.tablet-title > span { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 6px; background: #26445e; }
+.tablet-title svg, .tablet-telemetry svg { color: #a3e6fc; flex: none; }
+.tablet-title h2:focus { outline: none; }
+.tablet-close { display: flex; align-items: center; gap: 5px; min-height: 40px; color: #e6f5fe; border-radius: 5px; padding: 5px; }
+.tablet-close:hover { background: #345670; }
+.tablet-close kbd { padding-inline: 3px; font-size: 11px; border: 1px solid #88a9bf; border-radius: 3px; }
+.tablet-telemetry span { font-size: 12px; }
+.tablet-layout { min-height: 0; min-width: 0; display: grid; grid-template-columns: 185px minmax(0, 1fr); }
+.tablet-navigation { padding: 14px 9px; background: #e8eff8; border-right: 1px solid #d4deec; }
+.tablet-mission { display: flex; gap: 8px; align-items: center; padding: 5px 8px 13px; color: #354c6f; }
+.tablet-mission strong, .tablet-mission span { display: block; }
+.tablet-mission strong { font-size: 13px; }
+.tablet-mission span { color: #516481; font-size: 11px; }
+.tablet-navigation button {
+  display: flex; align-items: center; gap: 8px; min-height: 42px; width: 100%; text-align: left; padding: 7px 8px;
+  border-radius: 5px; color: #314967; font-weight: 700; font-size: 13px;
+}
+.tablet-navigation button:hover { background: #dce8f7; }
+.tablet-navigation button[aria-current="page"] { color: #173e63; background: #cfe3f6; }
+.tablet-screen { min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(10px,2vw,24px); }
+.tablet-screen-label { display: flex; align-items: center; gap: 6px; margin-bottom: 13px; color: #405c7d; font-weight: 700; font-size: 12px; }
+.mission-tablet .decision-card, .mission-tablet .status-card, .mission-tablet .plan-card { border: 1px solid #dbe3ee; border-radius: 8px; }
+.mission-tablet .decision-card h2 { max-width: 25ch; }
+.tablet-tools-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.tablet-tools-grid button { display: grid; gap: 5px; padding: 14px; text-align: left; border-radius: 7px; background: white; border: 1px solid #dbe3ee; }
+.tablet-tools-grid button:hover { background: #e5f1fd; }
+.tablet-tools-grid button svg { color: #4c6caa; }
+.tablet-tools-grid span { color: #4e607a; font-size: 12px; }
+.tablet-home-bar { display: grid; place-items: center; background: #172a42; }
+.tablet-home-bar::before { content: ""; width: 64px; height: 3px; border-radius: 3px; background: #9fb6ce; }
+@keyframes tablet-rise {
+  from { opacity: .4; transform: translateY(105%) perspective(780px) rotateX(21deg) scale(.91); }
+  to { opacity: 1; transform: translateY(0) perspective(780px) rotateX(0) scale(1); }
+}
+@media (max-width: 700px) {
+  .mission-tablet { width: calc(100vw - 12px); height: calc(100dvh - 16px); border-width: 6px; border-radius: 13px; }
+  .tablet-toolbar { padding: 3px 7px; gap: 5px; }
+  .tablet-title { font-size: 13px; }
+  .tablet-title > span, .tablet-telemetry svg, .tablet-close kbd { display: none; }
+  .tablet-telemetry { gap: 5px; }
+  .tablet-telemetry span { font-size: 10px; gap: 2px; white-space: nowrap; }
+  .tablet-layout { grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr) auto; }
+  .tablet-navigation { grid-row: 2; display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); padding: 3px; border: 0; border-top: 1px solid #d4deec; }
+  .tablet-navigation button { justify-content: center; flex-direction: column; gap: 2px; font-size: 10px; text-align: center; padding: 4px; }
+  .tablet-mission { display: none; }
+  .tablet-screen { grid-row: 1; }
+  .tablet-tools-grid button { padding: 9px; }
+}
+@media (prefers-reduced-motion: reduce) { .mission-tablet[open] { animation: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-tablet .briefing-content, .mission-tablet .moment-card { animation: none; }
+}
+
+.tablet-detail {
+  border: 1px solid #dbe3ee;
+  border-radius: 8px;
+  background: white;
+  padding: clamp(12px,2vw,22px);
+}
+.tablet-detail h3 {
+  font: 400 clamp(33px,4vw,47px)/1.05 var(--serif);
+  margin: 7px 0 12px;
+}
+.tablet-detail p { color: var(--muted); font-size: 14px; }
+.tablet-detail > p + p { margin-top: 8px; }
+.tablet-detail .scenario-list { margin-top: 12px; }

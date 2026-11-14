@@ -1,0 +1,57 @@
+.game-title-screen {
+  min-height: 100%;
+  width: 100%;
+  overflow: auto;
+  color: #f2f6ff;
+  background: linear-gradient(90deg,#070e1df5 4%,#0a1327d4 35%,#0b173347 79%),
+    linear-gradient(0deg,#070e1cce,transparent 62%),url("/mission/shackleton-outpost.jpg") center 46% / cover no-repeat,#070d19;
+}
+.game-title-content {
+  width: min(1350px,100%);
+  min-height: 100dvh;
+  margin: auto;
+  padding: clamp(26px,5vw,72px);
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(15px,3vh,32px);
+}
+.game-title-mark { display: flex; align-items: center; gap: 10px; color: #b9d8f6; font-size: 13px; font-weight: 700; }
+.game-title-mark svg { color: #aeeaff; }
+.game-title-location { color: #a9c5e1; font-size: 11px; text-transform: uppercase; letter-spacing: .14em; font-weight: 700; }
+.game-title-content h1 { font: 400 clamp(82px,12vw,172px)/.81 var(--serif); letter-spacing: -.035em; margin-block: 12px 17px; text-shadow: 0 8px 40px #070c1aad; }
+.game-title-brief { max-width: 40ch; color: #c9d7eb; font-size: clamp(14px,2vw,18px); }
+.game-title-missions { display: grid; gap: 7px; width: min(100%,420px); min-width: 0; }
+.game-title-missions legend { margin-bottom: 7px; color: #bbd9f5; font-size: 12px; font-weight: 700; }
+.game-title-missions label {
+  display: flex; gap: 10px; align-items: center; padding: 8px 11px; border: 1px solid #aacaed53; border-radius: 6px;
+  background: #0c192be6; cursor: pointer;
+}
+.game-title-missions label:has(:checked) { border-color: #8ccdee; background: #183049; }
+.game-title-missions input { accent-color: #a7e5fc; }
+.game-title-missions strong, .game-title-missions small { display: block; }
+.game-title-missions strong { font-size: 14px; }
+.game-title-missions small { color: #c1d3e9; font-size: 12px; }
+.launch-mission {
+  display: inline-flex; align-items: center; gap: 42px; justify-content: space-between;
+  background: #c4f0ff; color: #122940; border-radius: 7px; padding: 12px 17px; font-weight: 700;
+}
+.launch-mission:hover { background: #e9faff; }
+.launch-mission:focus-visible, .game-title-missions input:focus-visible { outline-color: #bff2ff; }
+@media (max-width: 650px) {
+  .game-title-screen { background-position: 65% center; }
+  .game-title-content { align-content: center; padding: 20px; }
+}
+
+.archive-title { gap: clamp(12px, 2vh, 23px); }
+.archive-title h1 { font-size: clamp(72px, 10vw, 133px); }
+.archive-board { display: grid; grid-template-columns: minmax(255px, 360px) minmax(245px, 330px); gap: 10px; align-items: end; width: min(100%, 690px); }
+.archive-board .game-title-missions { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.archive-board .game-title-missions label { gap: 7px; padding: 6px 8px; }
+.archive-preview { padding: 11px 13px; background: #0d1a2ae8; border: 1px solid #aacaed53; border-radius: 7px; font-size: 12px; color: #d7e6f8; }
+.archive-preview h2 { font: 400 33px/1 var(--serif); margin: 4px 0; color: #fff; }
+.archive-preview p { margin-bottom: 4px; }
+.archive-preview [role="status"] { color: #aad9ee; font-size: 11px; }
+.archive-source, .archive-preview a { display: flex; align-items: center; gap: 5px; color: #b7ebff; }
+.archive-preview a { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 650px) { .archive-board { grid-template-columns: minmax(0,1fr); } }

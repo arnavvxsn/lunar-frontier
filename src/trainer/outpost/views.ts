@@ -3,6 +3,7 @@ import type { ActionId, Mission, Outcome } from '../mission'
 export type Position = [number, number, number]
 
 export const stations = {
+  lander: { title: 'Lunar lander', position: [-.8, 0, 10.8], description: 'Board the crew cabin to check the return vehicle’s backup power bus.' },
   habitat: { title: 'Habitat', position: [0, 0, 0], description: 'The crew eats, rests and works in this pressurized module.' },
   crew: { title: 'Crew', position: [-4.7, 0, 4.9], description: 'Four astronauts share the outpost. They head to the shelter during the storm if you order them inside.' },
   oxygen: { title: 'Oxygen maker', position: [-5.2, 0, -.3], description: 'Electricity splits water to make oxygen. The tanks store breathable air for later.' },
@@ -15,6 +16,11 @@ export const stations = {
 } satisfies Record<string, { title: string; position: Position; description: string }>
 
 export type Station = keyof typeof stations
+export const stationHeight = {
+  lander: 1, habitat: 1.28, crew: 1, oxygen: 1.55, solar: 1.23, greenhouse: 1.65,
+  shelter: 1.85, rover: 1.12, lab: 1.62, radio: 1.25,
+} satisfies Record<Station, number>
+
 export type Activity = 'charge' | 'oxygen' | 'rover' | 'reinforce' | 'conserve' | 'grow' | 'lab' | 'shelter' | 'repair' | 'backup' | 'radio' | 'received' | 'recall'
 type CueData = { station: Station; activity: Activity; caption: string }
 export type Cue = CueData & { key: string }
@@ -25,6 +31,7 @@ export type WorldState = {
   cropReady: boolean
   samples: number
   crewSheltered: boolean
+  landerReady: boolean
 }
 
 const actions = {
@@ -67,6 +74,7 @@ export function radioCue(flight: Flight): Cue {
 export function worldState(mission: Mission, storm: boolean): WorldState {
   return {
     powered: mission.resources.power > 0,
+    landerReady: mission.landerReady,
     reinforced: mission.shield,
     cropReady: mission.crop,
     samples: mission.samples,
