@@ -14,7 +14,6 @@ import OutpostViewer from './outpost/OutpostViewer'
 import MissionTablet, { TabletBuddy } from './MissionTablet'
 import HistoryChapter from './history/HistoryChapter'
 import type { WeatherId } from './weather/archive'
-import type { Difficulty } from './weather/clock'
 import type { Observation } from './TitleScreen'
 import TitleScreen from './TitleScreen'
 import { exitSpeed, newRover, parked, repairJobs, roverSeats } from './rover/drive'
@@ -165,40 +164,42 @@ function MissionTrainer() {
   const [prologue, setPrologue] = useState(false)
   const [returnToArchive, setReturnToArchive] = useState(false)
   const [future, setFuture] = useState(false)
+  const [labStart, setLabStart] = useState(false)
   const [run, setRun] = useState<Mission | null>(null)
-  const [episode, setEpisode] = useState<{ event: WeatherId; difficulty: Difficulty; observation?: Observation } | null>(null)
+  const [episode, setEpisode] = useState<{ event: WeatherId; observation?: Observation } | null>(null)
   const leaveApollo = useCallback(() => {
     setPrologue(false)
     setReturnToArchive(true)
   }, [])
   if (prologue) return <Apollo onBack={leaveApollo} onContinue={leaveApollo} />
-  if (episode) return <HistoryChapter id={episode.event} difficulty={episode.difficulty} observation={episode.observation}
-    onBack={() => { setReturnToArchive(true); setEpisode(null) }}
-    onDrill={difficulty => {
-      setEpisode(null)
-      setFuture(false)
-      setRun(startMission(episode.event, episode.observation, difficulty))
-    }}/>
-  if (!run) return <TitleScreen returnToArchive={returnToArchive} onFuture={() => {
+  if (episode) return <HistoryChapter id={episode.event} observation={episode.observation}
+    onBack={() => { setReturnToArchive(true); setEpisode(null) }}/>
+  if (!run) return <TitleScreen returnToArchive={returnToArchive} onImpact={() => {
+    setReturnToArchive(false)
+    setFuture(false)
+    setLabStart(true)
+    setRun(startMission('first-light'))
+  }} onFuture={() => {
     setFuture(true)
     setRun(startMission('first-light'))
-  }} chapter={chapter} onSelect={setChapter} onStart={(difficulty, observation) => {
+  }} chapter={chapter} onSelect={setChapter} onStart={observation => {
     if (chapter === 'eagle') setPrologue(true)
     else {
       const event = scenarios[chapter].event
-      if (event) setEpisode({ event, difficulty, observation })
+      if (event) setEpisode({ event, observation })
     }
   }} />
-  return <Game initialMission={run} future={future} onTitle={() => {
-    setReturnToArchive(!future)
+  return <Game initialMission={run} future={future} labStart={labStart} onTitle={() => {
+    setReturnToArchive(!future && !labStart)
+    setLabStart(false)
     setFuture(false)
     setRun(null)
   }} />
 }
 
-function Game({ initialMission, onTitle, future }: { initialMission: Mission; onTitle: () => void; future: boolean }) {
+function Game({ initialMission, onTitle, future, labStart }: { initialMission: Mission; onTitle: () => void; future: boolean; labStart: boolean }) {
   const [mission, setMission] = useState(initialMission)
-  const [arrival, setArrival] = useState(true)
+  const [arrival, setArrival] = useState(!labStart)
   const [film, setFilm] = useState<Dispatch | null>(null)
   const [deadline, setDeadline] = useState<number | null>(null)
   const responding = useRef(false)
@@ -216,7 +217,7 @@ function Game({ initialMission, onTitle, future }: { initialMission: Mission; on
   const [sceneState, setSceneState] = useState<'loading' | 'ready' | 'unavailable'>('loading')
   const [transmission, setTransmission] = useState<Flight | null>(null)
   const [incoming, setIncoming] = useState<Playback[]>([])
-  const [impactOpen, setImpactOpen] = useState(false)
+  const [impactOpen, setImpactOpen] = useState(labStart)
   const [sandboxCraters, setSandboxCraters] = useState<Impact[]>(readSandboxHistory)
   const [taskOpen, setTaskOpen] = useState(false)
   const [workStation, setWorkStation] = useState<Station | null>(null)

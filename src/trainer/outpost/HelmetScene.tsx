@@ -283,7 +283,7 @@ export function HelmetScene({ avionics, pilot, room, lamp, paused, cameraHeld, t
   </>
 }
 
-export function Earth() {
+export function Earth({ position = earthDirection, width = 14 }: { position?: typeof earthDirection; width?: number } = {}) {
   const sprite = useRef<Sprite>(null)
   const invalidate = useThree(state=>state.invalidate)
   useEffect(()=>{
@@ -300,7 +300,7 @@ export function Earth() {
     },undefined,()=>{})
     return ()=>{disposed=true;image.dispose()}
   },[invalidate])
-  return <sprite ref={sprite} position={earthDirection} scale={[14,10.5,1]}>
+  return <sprite ref={sprite} position={position} scale={[width,width*.75,1]}>
     <spriteMaterial opacity={0} transparent fog={false} color={new Color('#e0edff')} toneMapped={false} blending={AdditiveBlending} depthWrite={false} />
   </sprite>
 }

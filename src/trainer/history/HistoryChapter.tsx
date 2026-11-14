@@ -1,151 +1,219 @@
-import { ArrowLeft, ArrowRight, BookOpen, Film, Headphones, Pause, Play, RotateCcw, VolumeX } from 'lucide-react'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, BookOpen, Check, Film, Headphones, VolumeX } from 'lucide-react'
+import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import type { CSSProperties, PointerEvent, ReactNode } from 'react'
 import { archiveRecord, eventTime, weatherArchive } from '../weather/archive'
 import type { WeatherId } from '../weather/archive'
-import { archiveTaskSeconds, secondsLeft } from '../weather/clock'
-import type { Difficulty } from '../weather/clock'
 import { useMissionAudio } from '../outpost/sound'
 import { historyChapters } from './chapters'
-import ArchiveActivity from './ArchiveActivity'
+import { eventMissions } from './playbook'
+import { done, initialRun, markWindow, operate, setting, solved } from './flightModel'
+import type { Input } from './flightModel'
+import type { Travel } from './ArchiveWorld'
 import type { Observation } from '../TitleScreen'
 import './history.css'
 
-const ArchiveFilm = lazy(() => import('./ArchiveFilm'))
-type Phase = 'film' | 'task' | 'debrief'
+const EventScene = lazy(() => import('./EventScene'))
+const keys = new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'])
 
-export default function HistoryChapter({ id, difficulty, observation, onBack, onDrill }: {
-  id: WeatherId; difficulty: Difficulty; observation?: Observation; onBack: () => void; onDrill: (level: Difficulty) => void
-}) {
-  const data = historyChapters[id]
-  const entry = weatherArchive[id]
-  const observationRecord = observation?.record ?? archiveRecord(id)
-  const [mode, setMode] = useState(difficulty)
-  const [phase, setPhase] = useState<Phase>('film')
-  const [shot, setShot] = useState(0)
-  const [deadline, setDeadline] = useState<number | null>(null)
-  const [timeLeft, setTimeLeft] = useState<number | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const [complete,setComplete] = useState(false)
-  const [audio, setAudio] = useState(false)
-  const [still, setStill] = useState(false)
-  const play = useMissionAudio(audio)
-  const heading = useRef<HTMLHeadingElement>(null)
-  const didWin = complete && phase === 'task'
-  const expired = timeLeft === 0 && !didWin
+class WorldBoundary extends Component<{ children: ReactNode; onUnavailable: () => void },{ failed: boolean }> {
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  componentDidCatch(){this.props.onUnavailable()}
+  render(){return this.state.failed?null:this.props.children}
+}
 
-  useEffect(() => {
-    heading.current?.focus({ preventScroll: true })
-  }, [phase, shot, attempt])
+export default function HistoryChapter({ id, observation, onBack }: { id: WeatherId; observation?: Observation; onBack: () => void }) {
+  const chapter=historyChapters[id]
+  const mission=eventMissions[id]
+  const archive=weatherArchive[id]
+  const [phase,setPhase]=useState<Travel>('opening')
+  const [stage,setStage]=useState(0)
+  const [run,setRun]=useState(initialRun)
+  const [near,setNear]=useState<string|null>(null)
+  const [onMark,setMark]=useState(false)
+  const [held,setHeld]=useState(false)
+  const [audio,setAudio]=useState(false)
+  const [offline,setOffline]=useState(false)
+  const [ready,setReady]=useState(false)
+  const [reduced]=useState(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const finishedReport=useRef<HTMLHeadingElement>(null)
+  useEffect(()=>{ if(phase==='complete')finishedReport.current?.focus({preventScroll:true}) },[phase])
+  const play=useMissionAudio(audio)
+  const input=useRef<Input>({keys:new Set(),look:[0,0]})
+  const signal=useRef(0)
+  const signalFront=useRef<number|undefined>(undefined)
+  const drag=useRef<{id:number;x:number;y:number}|null>(null)
+  const holding=useRef<number|null>(null)
+  const field=phase==='field'
+  const objective=mission.stages[stage]
+  const complete=solved(run,objective)
+  const nearby=objective.controls.find(item=>item.id===near)
+  const briefing=phase==='opening'?chapter.shots[0]:phase==='middle'?chapter.shots[1]:chapter.shots[2]
+  const record=observation?.record??archiveRecord(id)
 
-  useEffect(() => {
-    if (deadline === null || complete || phase !== 'task') return
-    const timer = window.setInterval(() => {
-      const remaining = secondsLeft(deadline)
-      setTimeLeft(remaining)
-      if (!remaining) window.clearInterval(timer)
-    }, 120)
-    return () => window.clearInterval(timer)
-  }, [deadline, complete, phase])
+  const cancelHold=useCallback(()=>{
+    if(holding.current!==null)window.clearTimeout(holding.current)
+    holding.current=null
+    setHeld(false)
+  },[])
 
-  function startTask(level: Difficulty = mode) {
-    const seconds = archiveTaskSeconds[level]
-    setMode(level)
-    setTimeLeft(seconds)
-    setDeadline(seconds === null ? null : Date.now() + seconds*1000)
-    setComplete(false)
-    setAttempt(value => value+1)
-    setPhase('task')
-    play('tablet', .55)
-  }
+  const finish=useCallback(()=>{
+    input.current.keys.clear()
+    input.current.look=[0,0]
+    cancelHold()
+    if(phase==='ending') { setPhase('complete'); return }
+    setNear(null)
+    setMark(false)
+    if(phase==='middle') setStage(1)
+    setPhase('field')
+    play('radio',.55)
+  },[phase,cancelHold,play])
 
-  function nextBeat() {
-    setDeadline(null)
-    setTimeLeft(null)
-    setComplete(false)
-    setShot(value => value+1)
-    setPhase('film')
-    play('radio', .55)
-  }
+  useEffect(()=>{
+    if(field || phase==='complete' || !ready || offline) return
+    const timer=window.setTimeout(finish,reduced?6500:phase==='opening'?7200:6200)
+    return ()=>window.clearTimeout(timer)
+  },[field,phase,finish,reduced,offline,ready])
 
-  function markCorrect() {
-    if (deadline !== null && Date.now() >= deadline) {
-      setTimeLeft(0)
-      return
+  useEffect(()=>{
+    if(!field || !complete) return
+    const timer=window.setTimeout(()=>{
+      input.current.keys.clear()
+      setPhase(stage===0?'middle':'ending')
+      setNear(null)
+      play('accept',.72)
+    },id==='apollo' && stage===0?1650:950)
+    return ()=>window.clearTimeout(timer)
+  },[complete,field,id,play,stage])
+
+  const interact=useCallback(()=>{
+    if(!nearby || complete || !field || holding.current!==null) return
+    const apply=()=>{
+      const onMark=markWindow(signal.current)||offline
+      const front=signalFront.current
+      setRun(current=>operate(current,objective,nearby,onMark,front))
+      play(nearby.action==='switch'?'switch':'scan',.66)
     }
-    setDeadline(null)
-    setComplete(true)
-  }
+    if(nearby.action!=='hold'){apply();return}
+    setHeld(true)
+    holding.current=window.setTimeout(()=>{
+      holding.current=null
+      setHeld(false)
+      apply()
+    },720)
+  },[nearby,complete,field,objective,play,offline])
 
-  function replay() {
-    setShot(0)
-    setPhase('film')
-    setTimeLeft(null)
-    setDeadline(null)
-    setComplete(false)
-    setAttempt(value=>value+1)
-  }
+  const reportNear=useCallback((next:string|null)=>{cancelHold();setNear(next)},[cancelHold])
+  const sceneReady=useCallback(()=>setReady(true),[])
+  const fail=useCallback(()=>setOffline(true),[])
 
-  const scene = data.shots[shot]
-  return <main className="history-player" data-event={id} data-phase={phase} style={{'--event-accent': data.color} as CSSProperties}>
-    <header className="history-bar">
-      <button className="history-quiet" onClick={onBack}><ArrowLeft size={17}/> Past Events</button>
-      <span className="history-bar-title">{entry.title}</span>
-      <button className="history-quiet" aria-pressed={audio} aria-label="Mission audio" onClick={()=>{
-        if (!audio) play('radio',.55,true)
-        setAudio(!audio)
-      }}>{audio?<Headphones size={18}/>:<VolumeX size={18}/>} <span>Sound</span></button>
+  useEffect(()=>{
+    const state=input.current
+    function down(event:KeyboardEvent) {
+      if(!field || event.altKey || event.metaKey || event.ctrlKey) return
+      if(keys.has(event.code)){event.preventDefault();state.keys.add(event.code)}
+      if(event.code==='KeyE'&&!event.repeat){event.preventDefault();interact()}
+    }
+    function up(event:KeyboardEvent){state.keys.delete(event.code);if(event.code==='KeyE')cancelHold()}
+    function blur(){state.keys.clear();cancelHold()}
+    window.addEventListener('keydown',down)
+    window.addEventListener('keyup',up)
+    window.addEventListener('blur',blur)
+    return ()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',blur)}
+  },[field,interact,cancelHold])
+  useEffect(()=>()=>{if(holding.current!==null)window.clearTimeout(holding.current)},[])
+
+  const readMovement = useCallback(()=>{
+    const state=input.current
+    const held=(a:string,b:string)=>Number(state.keys.has(a)||state.keys.has(b))
+    const look=state.look
+    state.look=[0,0]
+    return { forward:held('KeyW','ArrowUp')-held('KeyS','ArrowDown'), strafe:held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'), look }
+  },[])
+  const reportSignal = useCallback((value:number,front?:number)=>{
+    signal.current=value
+    signalFront.current=front
+  },[])
+
+  const gesture = (event: PointerEvent<HTMLDivElement>) => {
+    if(!field || event.button!==0) return
+    drag.current={id:event.pointerId,x:event.clientX,y:event.clientY}
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  const sourceLinks=<div className="event-sources">
+    <a href={chapter.source.url} target="_blank" rel="noreferrer">{chapter.source.title} ↗</a>
+    {chapter.secondary&&<a href={chapter.secondary.url} target="_blank" rel="noreferrer">{chapter.secondary.title} ↗</a>}
+    {record&&<a href={record.url} target="_blank" rel="noreferrer">{eventTime(record.time)} · {record.instrument} ↗</a>}
+  </div>
+
+  return <main className="event-player" aria-label={archive.title} data-event={id} data-phase={phase} style={{'--event-accent':chapter.color} as CSSProperties}>
+    <div className="event-canvas" aria-label="3D mission environment" onPointerDown={gesture} onPointerMove={event=>{
+      if(drag.current?.id!==event.pointerId)return
+      input.current.look[0]+=event.clientX-drag.current.x;input.current.look[1]+=event.clientY-drag.current.y
+      drag.current={id:event.pointerId,x:event.clientX,y:event.clientY}
+    }} onLostPointerCapture={()=>{drag.current=null}}>
+      <WorldBoundary onUnavailable={fail}>
+        <Suspense fallback={<span className="event-loading">Loading 3D mission…</span>}>
+          <EventScene id={id} accent={chapter.color} phase={phase} chapterStage={stage} objective={objective} run={run}
+            reduced={reduced} readMovement={readMovement} reportSignal={reportSignal} signal={signal} onNear={reportNear} onMark={setMark} onReady={sceneReady}/>
+        </Suspense>
+      </WorldBoundary>
+    </div>
+    <header className="event-header">
+      <button onClick={onBack}><ArrowLeft size={16}/> Events</button>
+      <span>{archive.title}</span>
+      <button aria-label="Mission sound" aria-pressed={audio} onClick={()=>{if(!audio)play('radio',.5,true);setAudio(!audio)}}>{audio?<Headphones size={17}/>:<VolumeX size={17}/>}</button>
     </header>
-
-    {phase==='film' && <section className="history-stage" data-still={still} key={shot} aria-labelledby="history-title">
-      <Suspense fallback={<div className="history-film-placeholder"/>}><ArchiveFilm id={id} beat={shot} color={data.color} shot={scene} paused={still}/></Suspense>
-      <div className="history-caption">
-        <div className="history-label"><Film size={15} aria-hidden="true"/> {scene.location}</div>
-        <h1 id="history-title" ref={heading} tabIndex={-1}>{scene.title}</h1>
-        <p>{scene.caption}</p>
-        <div className="history-actions">
-          <button className="archive-primary" type="button" onClick={()=>shot===2 ? setPhase('debrief') : startTask()}>{shot===2?'View debrief':'Open mission tablet'} <ArrowRight size={19}/></button>
-          <span className="film-counter" aria-label={`Scene ${shot+1} of 3`}>{data.shots.map((_,index)=><i key={index} data-seen={index<=shot}/>)}</span>
-        </div>
-      </div>
-      <div className="history-film-controls">
-        <span className="history-disclosure">Illustrated reconstruction · scale and time simplified</span>
-        <button className="history-quiet film-motion" type="button" onClick={()=>setStill(!still)} aria-pressed={still} aria-label="Use still images">
-          {still ? <Play size={16}/> : <Pause size={16}/>} <span>{still ? 'Play animation' : 'Use still image'}</span>
-        </button>
-      </div>
+    {offline && <p className="event-offline" role="status">3D is unavailable on this device. You can operate the fixtures below.</p>}
+    {!field && phase!=='complete' && <section className="event-caption">
+      <p><Film size={15}/> {briefing.location}</p>
+      <h1>{briefing.title}</h1>
+      <span>{briefing.caption}</span>
+      <button className="event-primary" hidden={!ready && !offline} onClick={finish}>{phase==='ending'?'Finish chapter':'Take control'} <ArrowRight size={17}/></button>
     </section>}
-
-    {phase==='task' && <section className="history-work" aria-labelledby="history-work-heading">
-      <div className="history-work-intro" key={attempt}>
-        <p className="history-label">{entry.date} · Task {shot+1} of 2</p>
-        <h1 id="history-work-heading" ref={heading} tabIndex={-1}>{entry.title}</h1>
-        <p>{id==='apollo' || id==='quebec' || id==='halloween' ? 'Simulation inspired by the event.' : 'Training activity based on the historical record.'}</p>
+    {field && <>
+      <section className="event-objective" aria-label="Current objective">
+        <p>{mission.place} · {stage+1} / 2</p>
+        <strong>{complete?objective.clear:objective.text}</strong>
+        <span>{objective.controls.filter(item=>done(run,item)).length} of {objective.controls.length} ready</span>
+        {run.warning&&<span role="status">{run.warning}</span>}
+      </section>
+      <span className="event-reticle" aria-hidden="true"/>
+      {!nearby && !offline && <div className="event-hint">Walk to the highlighted equipment</div>}
+      {offline && <div className="event-fallback">{objective.controls.map(item=><button key={item.id} aria-pressed={done(run,item)} onClick={event=>{event.stopPropagation();setRun(current=>operate(current,objective,item,true))}}>{item.label} {setting(run,item)}</button>)}</div>}
+      {!complete && nearby && !offline && <button className="event-use" data-active={held} onPointerDown={event=>{
+        if(event.button!==0)return
+        event.currentTarget.setPointerCapture(event.pointerId)
+        interact()
+      }} onLostPointerCapture={cancelHold} onPointerUp={cancelHold} onClick={event=>{if(event.detail===0 && nearby.action!=='hold')interact()}}
+        onKeyDown={event=>{if(!event.repeat && nearby.action==='hold'&&(event.key===' '||event.key==='Enter')){event.preventDefault();interact()}}}
+        onKeyUp={event=>{if(event.key===' '||event.key==='Enter')cancelHold()}}>
+        <span>{nearby.action==='hold'?'Hold ':nearby.action==='turn'?'Turn ':''}<kbd>E</kbd> · {nearby.label}</span>
+        {nearby.action==='turn' && <small>{done(run,nearby)?nearby.above:nearby.below} · {setting(run,nearby)} / {nearby.target}</small>}
+        {nearby.action==='press' && <small className={onMark?'on-mark':''}>{onMark?'On the mark · log now':'Watch the moving light'} · {setting(run,nearby)} / 3</small>}
+        {held&&<i aria-hidden="true"/>}
+      </button>}
+      <div className="event-movement" aria-label="Movement controls">
+        <span className="event-key-help">WASD / arrows to move · drag to look · E to operate</span>
+        {(['ArrowLeft','ArrowUp','ArrowDown','ArrowRight'] as const).map((code,index)=>{
+          const Icon=[ArrowLeft,ArrowUp,ArrowDown,ArrowRight][index]
+          return <button key={code} aria-label={['Move left','Move forward','Move back','Move right'][index]} onPointerDown={event=>{
+            event.currentTarget.setPointerCapture(event.pointerId);input.current.keys.add(code)
+          }} onLostPointerCapture={()=>input.current.keys.delete(code)}><Icon size={21}/></button>
+        })}
       </div>
-      <ArchiveActivity key={attempt} task={data.tasks[shot]} timeLeft={timeLeft} completed={didWin} onCorrect={markCorrect}
-        onNext={nextBeat} onCue={accepted=>play(accepted?'accept':'switch', .64)}/>
-      {expired && <div className="history-actions retry-controls">
-        <button className="archive-primary" onClick={()=>startTask()}><RotateCcw size={17}/> Retry task</button>
-        <button className="history-quiet" onClick={()=>startTask('training')}>Switch to Training</button>
-      </div>}
-    </section>}
-
-    {phase==='debrief' && <section className="history-debrief" aria-labelledby="history-debrief-heading">
-      <p className="history-label">{entry.date} · Chapter complete</p>
-      <h1 id="history-debrief-heading" ref={heading} tabIndex={-1}>{entry.title}</h1>
-      <p>{scene.caption}</p>
-      <ul>{data.tasks.map(task=><li key={task.title}>{task.success}</li>)}</ul>
-      <div className="history-sources"><BookOpen size={18} aria-hidden="true"/><div>
-        <strong>Read the record</strong>
-        <a href={data.source.url} target="_blank" rel="noreferrer">{data.source.title} ↗</a>
-        {data.secondary && <a href={data.secondary.url} target="_blank" rel="noreferrer">{data.secondary.title} ↗</a>}
-        {observationRecord && <a href={observationRecord.url} target="_blank" rel="noreferrer">{eventTime(observationRecord.time)} · {observationRecord.instrument} ↗</a>}
-      </div></div>
-      <div className="history-actions">
-        <button className="archive-primary" onClick={onBack}>Choose another chapter <ArrowRight size={18}/></button>
-        <button className="history-quiet" onClick={replay}><RotateCcw size={17}/> Replay</button>
-        <button className="history-quiet" onClick={()=>onDrill(mode)}>Try a Moon-base drill</button>
-      </div>
+    </>}
+    {phase==='complete'&&<section className="event-report">
+      <p><Check size={18}/> Chapter complete</p>
+      <h1 ref={finishedReport} tabIndex={-1}>{archive.title}</h1>
+      <span>{chapter.shots[2].caption}</span>
+      <details><summary><BookOpen size={16}/> Historical record</summary>
+        <ol className="event-log">{chapter.shots.map(shot=><li key={shot.title}>
+          <strong>{shot.title}</strong><span>{shot.caption}</span>
+        </li>)}</ol>
+        {sourceLinks}
+      </details>
+      <button className="event-primary" onClick={onBack}>Back to Past Events <ArrowRight size={17}/></button>
     </section>}
   </main>
 }
