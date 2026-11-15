@@ -312,9 +312,10 @@ function measureSoles(model: Group) {
   const mesh = model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
   const joints = mesh.geometry.attributes.skinIndex
   const vertex = new Vector3()
+  const pitchSamples = [-.42,0,.42]
   return sides.map(side => {
     const ankle = model.getObjectByName(`${side}Foot`)!
-    const lowest: Array<Vector3 | undefined> = Array(12)
+    const lowest: Array<Vector3 | undefined> = Array(12 * pitchSamples.length)
     const sole: Vector3[] = []
     let left = Infinity, right = -Infinity, heel = Infinity, toe = -Infinity
     for (let i = 0; i < joints.count; i++) {
@@ -330,9 +331,13 @@ function measureSoles(model: Group) {
       const across = Math.min(2,Math.floor((sample.x-left)/(right-left)*3))
       const along = Math.min(3,Math.floor((sample.z-heel)/(toe-heel)*4))
       const cell = across * 4 + along
-      if (!lowest[cell] || sample.y < lowest[cell].y) lowest[cell] = sample
+      for (const [angle,pitch] of pitchSamples.entries()) {
+        const index = cell * pitchSamples.length + angle
+        const floor = lowest[index]
+        if (!floor || sample.y + pitch*sample.z < floor.y + pitch*floor.z) lowest[index] = sample
+      }
     }
-    return lowest.flatMap(sample => sample ? [ankle.worldToLocal(sample)] : [])
+    return [...new Set(lowest)].flatMap(sample => sample ? [ankle.worldToLocal(sample)] : [])
   })
 }
 
