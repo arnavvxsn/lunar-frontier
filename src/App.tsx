@@ -1,7 +1,7 @@
-import MissionTrainer from './trainer/MissionTrainer'
+import ApolloProgram from './trainer/apollo/program/ApolloProgram'
 
 export function App() {
-  return <MissionTrainer />
+  return <ApolloProgram />
 }
 
 export default App

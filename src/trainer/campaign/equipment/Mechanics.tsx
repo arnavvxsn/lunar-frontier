@@ -16,10 +16,10 @@ export function TraceBoard({data,onSolved,onAction}:Actions & {data:Trace}) {
     if(next===current)return
     if(next===path[path.length-2]){setPath(path.slice(0,-1));setMessage('');return}
     if(data.blocked.includes(next)||!reachable(current,next)||path.includes(next)){
-      setMessage('Follow a connected lead from the active point.');onAction?.(false);return
+      setMessage(data.terrain ? 'Choose a connected waypoint that stays clear of the terrain.' : 'Follow a connected lead from the active point.');onAction?.(false);return
     }
     if(next===data.finish&&!path.includes(data.checkpoint)){
-      setMessage('Pass through the relay before reaching the destination.');onAction?.(false);return
+      setMessage(data.terrain ? 'Pass through the valley floor before turning toward the landing site.' : 'Pass through the relay before reaching the destination.');onAction?.(false);return
     }
     setPath([...path,next])
     setMessage('')
@@ -30,6 +30,10 @@ export function TraceBoard({data,onSolved,onAction}:Actions & {data:Trace}) {
   return <>
     <div className="equipment-trace">
       <svg viewBox="0 0 360 270" aria-hidden="true">
+        {data.terrain && <g fill="#665b49" opacity=".5">
+          <path d="M0 17 70 23 108 98 72 175 16 201 0 187Z M318 92 360 51 360 211 321 198 281 144Z"/>
+          <circle cx="318" cy="36" r="29" fill="none" stroke="#c3ad88" strokeWidth="6"/>
+        </g>}
         {data.links.map(([a,b])=>{
           const [x1,y1]=coord(a),[x2,y2]=coord(b)
           return <line key={`${a}-${b}`} x1={x1} y1={y1} x2={x2} y2={y2}
@@ -39,13 +43,13 @@ export function TraceBoard({data,onSolved,onAction}:Actions & {data:Trace}) {
       {Array.from({length:12},(_,i)=>{
         const label=data.labels[i], unavailable=!data.links.some(edge=>edge.includes(i)), blocked=data.blocked.includes(i)
         return <div key={i}>{!unavailable&&<button type="button" data-current={i===current} data-wired={path.includes(i)}
-          data-blocked={blocked} onClick={()=>move(i)} aria-label={`${label??'Junction '+(i+1)}${blocked?' · failed':''}`}>
-          <strong>{blocked?'×':label??`${i+1}`}</strong>
+          data-blocked={blocked} onClick={()=>move(i)} aria-label={`${label??'Junction '+(i+1)}${blocked?(data.terrain?' · avoid':' · failed'):''}`}>
+          <strong>{blocked&&!data.terrain?'×':label??`${i+1}`}</strong>
         </button>}</div>
       })}
     </div>
-    <div className="equipment-trace-footer"><p className="equipment-feedback" role="status">{message||`Signal at ${data.labels[current]??'junction '+(current+1)}`}</p>
-      <button type="button" onClick={()=>{setPath([data.start]);setMessage('')}} aria-label="Reset signal route"><RotateCcw size={16}/></button></div>
+    <div className="equipment-trace-footer"><p className="equipment-feedback" role="status">{message||`${data.terrain?'Route ends at':'Signal at'} ${data.labels[current]??'junction '+(current+1)}`}</p>
+      <button type="button" onClick={()=>{setPath([data.start]);setMessage('')}} aria-label={data.terrain?'Reset approach route':'Reset signal route'}><RotateCcw size={16}/></button></div>
   </>
 }
 

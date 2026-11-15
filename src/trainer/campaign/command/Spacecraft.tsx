@@ -9,7 +9,11 @@ import { finishFor } from '../../outpost/materials'
 import { fittedLine, paintDisplay } from '../../outpost/displayFace'
 import type { Position } from '../../outpost/views'
 import { AttitudeBall, CameraMount, Controller, Dsky, MechGauge, PanelPlaque, Stowage, WarningBank } from './CockpitDetails'
+import { CommandCabinHardware } from './CommandCabin'
+import { condensationMap, mylarTape } from './CommandMaterials'
+import type { CommandMission } from './CommandCabin'
 import { LunarExterior } from './FlightAssets'
+import { HighGainAntenna, OdysseyDamageBay, ScienceBay, SounderAntenna } from './ServiceEquipment'
 
 export const commandRadius = 1.956
 const halfPi = Math.PI / 2
@@ -66,6 +70,7 @@ function ringSections(profile: RingPoint[], offset: number, openings: boolean, g
 const commandSkin = ringSections(shellProfile, 0, true, false)
 const commandLiner = ringSections(shellProfile, -.054, true, false)
 const commandGlass = ringSections(shellProfile, -.025, true, true)
+const dampGlazing = ringSections(shellProfile, -.036, true, true)
 const bell = ringSections(bellProfile, 0, false, false)
 const commandWindowTrim=glassZones.map(zone=>{
   const coords=(slot:number,y:number,r:number):Position=>{
@@ -75,6 +80,38 @@ const commandWindowTrim=glassZones.map(zone=>{
   return [coords(zone,1.11,1.371),coords(zone+1,1.11,1.371),coords(zone+2,1.11,1.371),coords(zone+3,1.11,1.371),
     coords(zone+3,1.70,1.068),coords(zone+2,1.70,1.068),coords(zone+1,1.70,1.068),coords(zone,1.70,1.068),coords(zone,1.11,1.371)]
 })
+
+function hullPoint(angle: number, y: number, offset: number): Position {
+  const index = shellProfile.findIndex(section => section.y >= y)
+  const base = shellProfile[index - 1], top = shellProfile[index]
+  const radius = MathUtils.lerp(base.r, top.r, (y - base.y) / (top.y - base.y)) + offset
+  return [Math.sin(angle) * radius, y, Math.cos(angle) * radius]
+}
+
+const hatchAngle = -Math.PI + Math.PI / 16
+const latchOffset = -.38
+const hatchPerimeter: Position[] = [
+  [-.398,.59],[-.387,1.12],[-.337,1.65],[-.229,1.791],[0,1.803],[.229,1.791],[.337,1.65],[.387,1.12],
+  [.398,.59],[.348,.49],[0,.471],[-.348,.49],[-.398,.59],
+].map(([angle,y]) => hullPoint(hatchAngle+angle,y,.013))
+const hatchGrip: Position[] = [
+  hullPoint(hatchAngle + latchOffset,.835,-.073),
+  hullPoint(hatchAngle + latchOffset,.885,-.150),
+  hullPoint(hatchAngle + latchOffset,1.031,-.150),
+  hullPoint(hatchAngle + latchOffset,1.084,-.073),
+]
+
+function GlazingMarks() {
+  return <Fittings pieces={[5,42].flatMap(slot => {
+    const angle = (slot - 24) * Math.PI / 24 + .175
+    return Array.from({ length: 5 }, (_, i) => ({
+      at: hullPoint(angle, 1.235 + i*.061, -.083),
+      size: [i%2 === 0 ? .024 : .015, .0032, .009] as Position,
+      turn: [-.35, angle, .015] as Position,
+      color: '#a69a58',
+    }))
+  })} />
+}
 
 export function ApolloDisplay({ at, size, label, value, tint=lime, mode }: {
   at:Position; size:[number,number]; label:string; value:string; tint?:string; mode?:'grid'|'scope'
@@ -188,23 +225,26 @@ export function RotaryControl({ at, position, label, turn, target = 3 }: {
 
 function Couch({ at, number }: { at: Position; number: string }) {
   return <group position={at}>
-    <Plate at={[0,.22,.29]} size={[.53,.72,.105]} turn={[-.28,0,0]} color="#938a6e" finish="fabric"/>
-    <Plate at={[0,-.119,-.047]} size={[.52,.09,.64]} turn={[-.13,0,0]} color="#aea083" finish="fabric"/>
-    <Plate at={[0,.50,.405]} size={[.26,.236,.088]} color="#807865" finish="fabric"/>
+    <Plate at={[0,.22,.29]} size={[.53,.72,.105]} turn={[-.28,0,0]} color="#b9b39d" finish="fabric"/>
+    <Plate at={[0,-.119,-.047]} size={[.52,.09,.64]} turn={[-.13,0,0]} color="#b5aa92" finish="fabric"/>
+    <Plate at={[0,.50,.405]} size={[.26,.236,.088]} color="#c2b9a0" finish="fabric"/>
     <Decal at={[0,.51,.458]} size={[.166,.064]} title={number} subtitle="CREW COUCH" branded={false}/>
     {[-1,1].map(side=><group key={side}>
       <Plate at={[side*.297,.02,.012]} size={[.055,.09,.54]} color="#5b6052" finish="alloy"/>
       <Cable points={[[side*.25,.45,.399],[side*.151,.215,.369],[side*.091,.03,.309],[0,-.065,.15]]} color="#dbca9e" radius={.018}/>
       <Tube at={[side*.255,-.129,.10]} radius={.025} length={.62} turn={[halfPi,0,0]} color="#aeb2a2" finish="alloy"/>
+      <Cable points={[[side*.275,.509,.395],[side*.277,.346,.374],[side*.277,.166,.329],[side*.276,-.096,.259]]} color="#979584" radius={.013}/>
+      <Tube at={[side*.251,-.179,-.103]} radius={.034} length={.131} turn={[.45,0,side*.17]} color="#7f867b" finish="alloy"/>
     </group>)}
     <Plate at={[0,-.022,.179]} size={[.119,.051,.037]} turn={[.02,.10,.14]} color="#435252" finish="alloy"/>
   </group>
 }
 
-function CommandInterior({ cabin, fault, cold, children }: { cabin: string; fault: boolean; cold: boolean; children?: ReactNode }) {
+function CommandInterior({ cabin, mission, fault, cold, children }: { cabin: string; mission: CommandMission; fault: boolean; cold: boolean; children?: ReactNode }) {
   const led=cold?'#b5d3d9':lime
   return <>
-    <mesh geometry={commandLiner}><meshStandardMaterial color={liner} {...finishFor('paint')} side={DoubleSide}/></mesh>
+    <mesh geometry={commandLiner}><meshStandardMaterial color={cold ? '#838f8e' : liner} {...finishFor('paint')} side={DoubleSide}
+      roughness={cold ? .43 : .65} bumpMap={cold ? condensationMap() : finishFor('paint').bumpMap} bumpScale={cold ? .028 : .013} /></mesh>
     <Tube at={[0,-.075,0]} radius={1.845} length={.133} color="#737d77" finish="rubber"/>
     <Plate at={[0,.015,.419]} size={[1.85,.066,.99]} color="#555e61" finish="alloy"/>
     <Fittings pieces={Array.from({length:13},(_,i)=>({at:[0,.055,.025+i*.063],size:[1.56,.015,.018],color:i%3?'#647479':'#9da49c'}))}/>
@@ -214,7 +254,7 @@ function CommandInterior({ cabin, fault, cold, children }: { cabin: string; faul
     <Fittings pieces={Array.from({length:12},(_,i)=>({
       at:[(i-5.5)*.17,1.162,-.941],size:[.124,.027,.071],turn:[-.12,0,0],color:i%2?'#78867a':'#9e9b8d',
     }))}/>
-    <PanelPlaque at={[0,1.178,-.89]} size={[.57,.071]} label={cabin} detail="APOLLO COMMAND MODULE"/>
+    <PanelPlaque at={[0,1.178,-.89]} size={[.57,.071]} label={cabin} detail={`APOLLO ${mission}  /  COMMAND MODULE`}/>
     <WarningBank at={[-.021,.988,-.919]} fault={fault} scale={.83}/>
     <ApolloDisplay at={[-.005,.562,-.912]} size={[.377,.124]} label="ELECTRICAL POWER" value={fault?'MASTER CAUTION':cold?'ENTRY CHECK':'SYSTEM CHECK'} tint={fault?'#ffb769':led}/>
     <Dsky at={[-.53,.684,-.806]} scale={.85} program={fault?'00':cold?'61':'00'} register={fault?'+00000':'+00109'} color={led}/>
@@ -236,7 +276,8 @@ function CommandInterior({ cabin, fault, cold, children }: { cabin: string; faul
       <Stowage at={[side*1.36,.595,.447]} turn={[.12,-side*1.2,-side*.12]} letters={side===1?'SYSTEMS KIT':'FLIGHT DATA'}/>
       <Plate at={[side*1.144,1.29,.317]} size={[.126,.569,.493]} color="#a7a899" finish="fabric" turn={[.09,0,-side*.28]} />
       <Cable points={[[side*1.38,.265,.43],[side*1.27,.495,.50],[side*1.078,.924,.668],[side*.789,1.192,.83]]} radius={.029} color={side===1?'#b7ac87':'#799095'}/>
-      <Cable points={[[side*1.29,.425,-.613],[side*1.241,.724,-.567],[side*.966,1.181,-.565],[side*.81,1.593,-.438]]} radius={.020} color="#97966f"/>
+      <Cable points={[[side*1.29,.425,-.613],[side*1.241,.724,-.567],[side*.966,1.181,-.565],[side*.92,1.710,-.514]]} radius={.020} color="#97966f"/>
+      <Plate at={[side*.920,1.707,-.514]} size={[.086,.05,.045]} turn={[-.3,-side*.91,0]} color="#73776a" finish="alloy" radius={.008}/>
       <Tube at={[side*.731,1.612,.554]} radius={.031} length={.81} color="#a0a194" turn={[.26,.04,side*.49]} finish="alloy"/>
       <Plate at={[side*.617,1.89,-.266]} size={[.268,.054,.088]} color="#626c62" turn={[.27,0,side*.20]} finish="alloy"/>
       <Block at={[side*.617,1.866,-.262]} size={[.226,.018,.064]} color={fault?'#ffb47a':cold?'#a6d3e2':'#eeebbf'} glow={fault?'#ce672d':cold?'#6d7f9c':'#b3ab72'} turn={[.26,0,side*.20]}/>
@@ -254,17 +295,25 @@ function CommandInterior({ cabin, fault, cold, children }: { cabin: string; faul
       const a=i*Math.PI/6
       return {at:[Math.sin(a)*.418,2.756,Math.cos(a)*.418],size:[.066,.045,.06],color:'#9f9e83'}
     })}/>
+    <Cable points={hatchGrip} radius={.022} color="#b3ad97" segments={18}/>
+    <GlazingMarks />
+    <CommandCabinHardware mission={mission} cold={cold}/>
     {children}
   </>
 }
 
-export function CommandModule({ name, code, interior, fault = false, cold = false, children }: {
-  name: string; code: string; interior?: boolean; fault?: boolean; cold?: boolean; children?: ReactNode
+export function CommandModule({ name, code, mission, interior, fault = false, cold = false, children }: {
+  name: string; code: string; mission: CommandMission; interior?: boolean; fault?: boolean; cold?: boolean; children?: ReactNode
 }) {
+  const tape = mylarTape()
   return <>
-    <mesh geometry={commandSkin} castShadow receiveShadow><meshStandardMaterial color="#b0b2aa" {...finishFor('alloy')} metalness={.61} roughness={.47} side={DoubleSide}/></mesh>
-    <mesh geometry={commandGlass} renderOrder={7}><meshPhysicalMaterial color="#82bdce" transparent opacity={interior?.17:.69} roughness={.19} metalness={.32} depthWrite={false} side={DoubleSide} clearcoat={.88}/></mesh>
+    <mesh geometry={commandSkin} castShadow receiveShadow><meshStandardMaterial color="#c0c3bb" map={tape} bumpMap={tape} bumpScale={.024}
+      metalness={.77} roughness={.29} side={DoubleSide}/></mesh>
+    <mesh geometry={commandGlass} renderOrder={7}><meshPhysicalMaterial color="#94b4be" transparent opacity={interior?.093:.64} roughness={.21} metalness={.06} depthWrite={false} side={DoubleSide} clearcoat={.73}/></mesh>
+    {cold && interior && <mesh geometry={dampGlazing} renderOrder={8}><meshStandardMaterial map={condensationMap()} color="#b6c9d0"
+      opacity={.80} transparent depthWrite={false} side={DoubleSide} roughness={.78} /></mesh>}
     {commandWindowTrim.map((points,i)=><Cable key={i} points={points} segments={28} radius={.033} color="#545f5b"/>)}
+    <Cable points={hatchPerimeter} segments={66} radius={.009} color="#6b716e"/>
     <Tube at={[0,-.17,0]} radius={1.955} end={1.85} length={.207} color="#6c5542" finish="paint"/>
     <Tube at={[0,-.071,0]} radius={1.915} length={.064} color="#b7bdba" finish="alloy"/>
     <Tube at={[0,3.05,0]} radius={.467} length={.12} color="#b2b3a6" finish="alloy"/>
@@ -277,30 +326,44 @@ export function CommandModule({ name, code, interior, fault = false, cold = fals
       return { at:[Math.sin(a)*1.91,.035,Math.cos(a)*1.91],size:[.023,.078,.035],turn:[0,a,0],color:i%4?'#737b7a':'#bdbea9' }
     })}/>
     <Decal at={[0,.495,-1.734]} turn={[.47,Math.PI,0]} size={[.74,.20]} title={name} subtitle={code} branded={false}/>
-    {interior&&<CommandInterior cabin={name} fault={fault} cold={cold}>{children}</CommandInterior>}
+    {interior&&<CommandInterior cabin={name} mission={mission} fault={fault} cold={cold}>{children}</CommandInterior>}
   </>
 }
 
-export function ServiceModule({ damaged, simBay = false, oscillation = false }: { damaged?: boolean; simBay?: boolean; oscillation?: boolean }) {
-  const sectors=useMemo(()=>ringSections([{y:-6.892,r:commandRadius},{y:-.32,r:commandRadius}],0,false,false),[])
+const serviceJoinY = -.273
+const serviceSize = 7.366
+const serviceScaleY = serviceSize / (serviceJoinY - (-8.432))
+const sectorWidths = [50, 70, 60, 50, 70, 60]
+const smSectors = sectorWidths.map((width, index) => ({
+  width: MathUtils.degToRad(width),
+  start: MathUtils.degToRad(-25 + sectorWidths.slice(0, index).reduce((sum, value) => sum + value, 0)),
+}))
+export const serviceNozzleY = serviceJoinY - serviceSize
+
+export function ServiceModule({ mission, damaged = false, bayOpen = false, sounder = false, oscillation = false }: {
+  mission: CommandMission; damaged?: boolean; bayOpen?: boolean; sounder?: boolean; oscillation?: boolean
+}) {
+  const removed = damaged ? 3 : bayOpen && mission >= 15 ? 0 : -1
   const gimbal=useRef<Group>(null)
   useFrame(({clock},dt)=>{
     if(gimbal.current)gimbal.current.rotation.z=MathUtils.damp(gimbal.current.rotation.z,oscillation?Math.sin(clock.elapsedTime*11.6)*.098:0,16,dt)
   })
-  return <group>
-    {!damaged&&!simBay&&<mesh geometry={sectors} castShadow receiveShadow><meshStandardMaterial color="#bdc3c1" {...finishFor('alloy')} side={DoubleSide}/></mesh>}
-    {(damaged||simBay)&&Array.from({length:6},(_,i)=><group key={i} rotation={[0,i*Math.PI/3,0]}>
-      {i===3?<group position={[0,-3.96,1.36]}>
-        <Fittings pieces={Array.from({length:8},(_,j)=>({ at:[j%2*.31-.155,-1.92+j*.41,.30],size:[.218,.395,.33],color:j%2?'#a99c77':'#87928b' }))}/>
-        {[0,.33,.66].map((x,j)=><Tube key={x} at={[x-.34,-.5-j*.25,.06]} radius={.16+j*.05} length={3.45-j*.32} color={damaged?'#806344':'#aeb7b4'} finish="alloy"/>)}
-        <Cable points={[[.68,1.99,.15],[.71,.92,.43],[.65,.13,.47],[.43,-1.42,.47],[.75,-2.14,.27]]} color={damaged?'#bf9871':'#d4c496'} radius={.053}/>
-        <Plate at={[0,-2.32,.53]} size={[1.61,.21,.18]} color="#82918e" finish="alloy"/>
-        {damaged&&[-1,1].map(side=><Plate key={side} at={[side*.79,.1,.618]} size={[.351,4.11,.09]} color="#858881" turn={[.08,-side*.29,side*.22]} finish="alloy"/>)}
-      </group>:<mesh position={[0,-3.606,0]}>
-        <cylinderGeometry args={[commandRadius,commandRadius,6.57,12,1,true,-Math.PI/6,Math.PI/3]}/>
-        <meshStandardMaterial color={i%2?'#bbc0bc':'#aeb5b4'} {...finishFor('alloy')} side={DoubleSide}/>
-      </mesh>}
-    </group>)}
+  return <group position-y={serviceJoinY * (1-serviceScaleY)} scale={[1,serviceScaleY,1]}>
+    {smSectors.map(({ start, width }, i) => i === removed
+      ? <group key={i} rotation-y={start + width / 2}>
+        <group position={[0,-3.69,1.11]}>
+          {damaged ? <OdysseyDamageBay /> : <ScienceBay mission={mission as 15 | 16 | 17} />}
+        </group>
+      </group>
+      : <mesh key={i} position-y={-3.58} castShadow receiveShadow>
+        <cylinderGeometry args={[commandRadius,commandRadius,6.624,18,1,true,start+.002,width-.004]}/>
+        <meshStandardMaterial color={i%2?'#b9bdbb':'#bfc4c2'} {...finishFor('alloy')} side={DoubleSide}/>
+      </mesh>)}
+    <Tube at={[0,-.327,0]} radius={1.957} length={.107} color="#9caaa8" finish="alloy"/>
+    <group position={[.257,-.506,1.925]} rotation-y={.13}>
+      <Block at={[-.081,0,.015]} size={[.070,.042,.042]} color="#69524b" glow="#ee6553" />
+      <Block at={[.082,0,.015]} size={[.070,.042,.042]} color="#4f6453" glow="#82ba7f" />
+    </group>
     {Array.from({length:4},(_,i)=><group key={i} rotation={[0,(i+.5)*halfPi,0]}>
       <Plate at={[0,-1.373,1.94]} size={[.55,.56,.161]} color="#b5b9b1" finish="alloy"/>
       {[-1,1].map(side=><group key={side}>
@@ -310,6 +373,8 @@ export function ServiceModule({ damaged, simBay = false, oscillation = false }: 
       {!(damaged&&i===2)&&<Fittings pieces={Array.from({length:13},(_,j)=>({at:[(j-6)*.092,-3.97,1.894-Math.abs(j-6)*.011],size:[.035,2.45,.04],color:j%2?'#697875':'#b8bfbc'}))}/>}
     </group>)}
     <Tube at={[0,-6.88,0]} radius={1.948} end={1.888} length={.124} color="#475452" finish="alloy"/>
+    <HighGainAntenna damaged={damaged}/>
+    {mission === 17 && <SounderAntenna deployed={bayOpen && sounder}/>}
     <group ref={gimbal} position={[0,-6.922,0]}>
       <mesh geometry={bell}><meshStandardMaterial color="#45494a" {...finishFor('alloy')} side={DoubleSide}/></mesh>
       <Fittings pieces={Array.from({length:30},(_,i)=>{

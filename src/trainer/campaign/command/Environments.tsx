@@ -106,11 +106,11 @@ function MetalReflections({ cabin }: { cabin:boolean }) {
   </Environment>
 }
 
-export function FlightLight({ cold=false, fault=false, at=[0,1.64,.48] }: { cold?:boolean; fault?:boolean; at?:Position }) {
+export function FlightLight({ cold=false, fault=false, drained=false, at=[0,1.64,.48] }: { cold?:boolean; fault?:boolean; drained?:boolean; at?:Position }) {
   return <>
-    <pointLight position={at} color={cold?'#b9d9ef':fault?'#f4b080':'#fff0d3'} intensity={cold?3.2:fault?3.0:4.3} distance={6} decay={1.7}/>
-    <pointLight position={[-.85,1.48,-.64]} color={cold?'#7aafd1':'#cbdde3'} intensity={cold?1.37:1.68} distance={3.6} decay={1.35}/>
-    <pointLight position={[.71,.71,-.62]} color={fault?'#f0793c':'#f3ba7c'} intensity={fault?1.62:.62} distance={2.28}/>
+    <pointLight position={at} color={cold?'#b9d9ef':fault?'#f4b080':'#fff0d3'} intensity={drained ? .69 : cold ? 3.2 : fault ? 3.0 : 4.3} distance={6} decay={1.7}/>
+    <pointLight position={[-.85,1.48,-.64]} color={cold?'#7aafd1':'#cbdde3'} intensity={drained ? .51 : cold ? 1.37 : 1.68} distance={3.6} decay={1.35}/>
+    <pointLight position={[.71,.71,-.62]} color={fault?'#f0793c':'#f3ba7c'} intensity={drained ? .12 : fault ? 1.62 : .62} distance={2.28}/>
   </>
 }
 

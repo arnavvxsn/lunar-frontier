@@ -2,9 +2,19 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, ExternalLink } from 'lucide-react'
 import type { EventId } from './catalog'
 import { archiveFor } from './archivePhotos'
+import lightningPhoto from '../apollo/program/media/apollo-12.jpg'
+import filterPhoto from '../apollo/program/media/apollo-13.jpg'
+import odysseyPhoto from '../apollo/program/media/odyssey-reentry.jpg'
+import recoveryPhoto from '../apollo/program/media/apollo-13-crew-recovered.jpg'
 import './archive-reel.css'
 
 type ReelMode = 'milestone' | 'ending'
+const bundledPhotos: Record<string, string> = {
+  'lightning.jpg': lightningPhoto,
+  'lifeboat.jpg': filterPhoto,
+  'archive/odyssey.jpg': odysseyPhoto,
+  'archive/recovered.jpg': recoveryPhoto,
+}
 
 export default function ArchiveReel({id,mode,onClose}: {id:EventId;mode:ReelMode;onClose:()=>void}) {
   const [index,setIndex]=useState(0)
@@ -28,7 +38,7 @@ export default function ArchiveReel({id,mode,onClose}: {id:EventId;mode:ReelMode
       <button onClick={onClose}>{mode==='milestone'?'Resume mission':'Skip archive'}</button>
     </div>
     <figure key={photo.file} className="archive-reel-frame">
-      <img src={`${import.meta.env.BASE_URL}mission/apollo/${photo.file}`} alt={photo.title}/>
+      <img src={bundledPhotos[photo.file] ?? `${import.meta.env.BASE_URL}mission/apollo/${photo.file}`} alt={photo.title}/>
       <figcaption>
         <div><strong>{photo.title}</strong><p>{photo.caption}</p></div>
         <a href={photo.source} target="_blank" rel="noreferrer">NASA{photo.id?` · ${photo.id}`:''} <ExternalLink size={12}/></a>

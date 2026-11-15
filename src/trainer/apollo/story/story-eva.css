@@ -65,6 +65,7 @@
 .eva-location { display: grid; place-items: center; gap: 3px; white-space: nowrap; }
 .eva-location span { color: #eee2c7; letter-spacing: .19em; font: 550 8px ui-monospace,monospace; }
 .eva-location strong { font: 650 clamp(11px,2.2vw,16px) var(--sans),sans-serif; letter-spacing: .095em; }
+.eva-messages { display: contents; }
 
 .eva-readout {
   display: grid;
@@ -221,9 +222,7 @@
   .eva-joystick i { width: 38px; height: 38px; transform: translate(var(--stick-x, 0),var(--stick-y, 0)); border-radius: 50%; background: #d5d2c2bb; pointer-events: none; }
   .story-eva .eva-hop { align-self: end; border-radius: 100px; height: 54px; width: 54px; }
   .eva-quick { bottom: 91px; }
-  .eva-quick button:last-child { display: none; }
-  .eva-radio { bottom: 117px; }
-  .eva-readout { bottom: clamp(171px,26vh,200px); }
+  .eva-quick .eva-lock { display: none; }
 }
 @media (max-width: 590px) {
   .eva-header { gap: 4px; }
@@ -244,4 +243,147 @@
 @media (prefers-reduced-motion: reduce) {
   .eva-radio, .eva-hatch-fade { animation: none; }
   .eva-hatch-fade { display: none; }
+}
+.eva-initializing { position: absolute; inset: 42% 0 auto; z-index: 1; pointer-events: none; text-align: center; color: var(--eva-dim); font-size: 13px; letter-spacing: .08em; }
+.story-eva .eva-action:disabled { background: #292724; color: #e4d4b6; border-color: #c3a5797a; opacity: 1; }
+.story-eva .eva-detour { margin-top: 8px; }
+.eva-photo { margin: 12px 0 0; }
+.eva-photo img { display: block; width: 100%; max-height: 134px; object-fit: cover; border: 1px solid var(--eva-edge); }
+.eva-photo figcaption { margin-top: 5px; font: 600 10px ui-monospace,monospace; color: var(--eva-dim); }
+.eva-camera-frame { position: absolute; inset: 16% 20%; z-index: 1; display: grid; place-items: center; pointer-events: none; border: 1px solid #f0e0add4; color: #f0e0ad; box-shadow: 0 0 0 100vmax #0004; }
+@media (pointer: coarse) {
+  .story-eva kbd { display: none; }
+}
+.story-eva .eva-scoop { touch-action: none; user-select: none; -webkit-touch-callout: none; }
+.story-eva .expedition-photo { max-width: 215px; }
+.story-eva .expedition-photo img { max-height: 88px; }
+.story-eva .eva-rover-action { display: inline-flex; align-items: center; gap: .42rem; }
+.story-eva .eva-rover-speed { margin-block: .45rem 0; color: #d9c49c; font-size: .75rem; }
+@media (pointer: coarse) and (max-height: 490px) {
+  .eva-objective { max-height: 55vh; }
+  .eva-quick { bottom: 22px; right: 76px; }
+}
+
+@media (max-width: 590px), (pointer: coarse) {
+  .eva-messages {
+    --messages-bottom: max(16px, env(safe-area-inset-bottom));
+    position: absolute;
+    z-index: 2;
+    left: clamp(12px, 3vw, 48px);
+    bottom: var(--messages-bottom);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: min(280px, calc(100% - 24px));
+    max-height: calc(100% - var(--messages-bottom) - 80px);
+    pointer-events: none;
+  }
+  .eva-messages > .eva-readout, .eva-messages > .eva-radio {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    max-width: none;
+    transform: none;
+    box-sizing: border-box;
+  }
+  .eva-messages > .eva-readout { min-height: 0; overflow: auto; pointer-events: auto; }
+  .eva-messages > .eva-radio { flex-shrink: 0; }
+}
+@media (pointer: coarse) {
+  .eva-messages[data-moving="true"] { --messages-bottom: max(114px, calc(env(safe-area-inset-bottom) + 95px)); }
+}
+@media (pointer: coarse) and (max-height: 490px) {
+  .eva-messages[data-moving="true"] { --messages-bottom: 22px; left: 112px; width: min(280px, 46vw); }
+}
+
+.eva-workbench {
+  min-width: 0;
+  display: grid;
+  gap: 9px;
+  margin: 14px 0 0;
+  padding: 9px 10px 10px;
+  border: 1px solid #c4a77a5c;
+  background: linear-gradient(150deg,#14181bed,#111315ed);
+}
+.eva-workbench legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 5px;
+  max-width: calc(100% - 10px);
+  color: #f0d6a7;
+  font: 650 11px/1.25 ui-monospace,monospace;
+}
+.eva-workbench legend svg { flex-shrink: 0; }
+.story-eva .eva-workbench button { min-height: 38px; }
+.story-eva .eva-workbench .eva-action { justify-self: start; margin: 0; }
+.eva-task-buttons, .eva-pairing > div { display: grid; gap: 5px; align-content: start; }
+.eva-tool-switches b { padding: 3px 6px; background: #141515; color: #e1b483; font: 700 10px ui-monospace,monospace; }
+.eva-tool-switches button[aria-checked="true"] b { background: #284038; color: #bae5b9; }
+.story-eva .eva-task-buttons button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  background: #262a2bdc;
+  color: #f1eee3;
+  border-color: #646665;
+}
+.story-eva .eva-tool-switches button { justify-content: space-between; }
+.story-eva .eva-task-buttons button:hover:not(:disabled), .story-eva .eva-pairing button:hover:not(:disabled) {
+  background: #3c3830;
+  border-color: #dfbc7e;
+}
+.story-eva .eva-task-buttons button[data-step="complete"], .story-eva .eva-pairing button[data-linked="true"] {
+  opacity: 1;
+  color: #c7dfc5;
+  background: #202d28;
+  border-color: #7c9d796e;
+}
+.eva-task-positions { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.eva-task-positions li {
+  display: grid;
+  place-items: center;
+  width: 21px;
+  height: 20px;
+  border: 1px solid #74736a;
+  font: 650 10px ui-monospace,monospace;
+}
+.eva-task-positions li[data-checked="true"] { border-color: #8ba78d; color: #c7dfc5; background: #263b31; }
+.eva-pairing { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+.story-eva .eva-pairing button {
+  min-width: 0;
+  padding-inline: 6px;
+  gap: 5px;
+  text-align: start;
+  line-height: 1.25;
+  font-size: 11px;
+}
+.story-eva .eva-pairing button[aria-pressed="true"] { border-color: #edc689; background: #4c3823; }
+.eva-pairing i { width: 7px; height: 7px; flex: 0 0 7px; border: 1px solid #d0b987; border-radius: 50%; }
+.eva-tool-scale, .eva-tool-progress { display: grid; gap: 6px; }
+.eva-tool-scale > span:first-child, .eva-tool-progress > span { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 11px; }
+.eva-tool-scale output, .eva-tool-progress strong { color: #e7c793; white-space: nowrap; font: 650 10px ui-monospace,monospace; }
+.eva-tool-scale output[data-ready="true"] { color: #b8e3b5; }
+.eva-tool-gauge {
+  display: block;
+  position: relative;
+  overflow: visible;
+  height: 9px;
+  margin-inline: 6px;
+  border: 1px solid #807963;
+  background: repeating-linear-gradient(to right,#44433f 0 2px,#252827 2px 11px);
+}
+.eva-tool-target, .eva-tool-needle { display: block; position: absolute; top: 0; bottom: 0; }
+.eva-tool-target { background: #466f52; border-inline: 1px solid #a6c79a; }
+.eva-tool-needle { top: -3px; bottom: -3px; width: 3px; background: #ffe2a8; }
+.eva-tool-scale input { width: 100%; margin: 0; height: 24px; accent-color: var(--eva-accent); cursor: ew-resize; }
+.eva-objective .eva-workbench progress { margin: 0; }
+.eva-workbench .eva-tool-status, .eva-workbench .eva-tool-retry { font-size: 11px; }
+.eva-workbench .eva-tool-retry { color: #f6c78a; }
+.eva-viewfinder-guide { display: flex; align-items: center; gap: 6px; color: #d4d9d8; font-size: 11px; }
+.eva-camera-frame[data-in-frame="true"] { border-color: #c4e4b8; color: #c4e4b8; }
+.eva-camera-frame[data-in-frame="false"] { border-color: #f0c787; color: #f0c787; }
+.story-eva .eva-strike { justify-self: start; }
+@media (pointer: coarse) {
+  .story-eva .eva-workbench button { min-height: 42px; }
 }

@@ -1,10 +1,12 @@
-import { Component, useLayoutEffect, useMemo, useRef } from 'react'
+import { Component, Suspense, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { Euler, MathUtils, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import type { Group } from 'three'
 import { Astronaut } from '../outpost/models'
+import { AstronautCharacter } from '../apollo/story/AstronautCharacter'
+import type { GraphicsQuality } from '../apollo/story/progress'
 import { poseCrew, startWalk, walkTo } from '../outpost/crewMotion'
 import { available, contactAt, crewKey, moveRig, needsCheck, resetField, resetLook, setElapsed, trackPerson, usableAt } from './run'
 import type { ChapterRun, Contact, FieldRefs } from './run'
@@ -21,6 +23,7 @@ type SceneProps = {
   run: ChapterRun
   reduced: boolean
   synced: boolean
+  quality?: GraphicsQuality
   field: FieldRefs
   fixture: Fixture|null
   onReady: () => void
@@ -152,8 +155,9 @@ function Camera({ chapter, stage, index, phase, reduced, field, onFix, onTime, s
   return null
 }
 
-function CrewMember({ crew, index, phase, stage, reduced, checked, speaking, synced, field, late }: {
+function CrewMember({ crew, index, phase, stage, reduced, checked, speaking, synced, field, late, storyCrew }: {
   crew: Crew; index: number; phase: SceneProps['phase']; stage: Stage; reduced: boolean; checked: boolean; speaking: boolean; synced: boolean; field: FieldRefs; late: boolean
+  storyCrew: boolean
 }) {
   const actor = useRef<Group>(null)
   const joints=useRef<(Group|null)[]>([])
@@ -171,6 +175,7 @@ function CrewMember({ crew, index, phase, stage, reduced, checked, speaking, syn
     actor.current.position.set(s.x,y,s.z)
     actor.current.rotation.y=s.yaw
     trackPerson(field,crew.id,[s.x,y,s.z])
+    if(storyCrew) return
     if(!crew.seated)poseCrew(joints.current,s,clock.elapsedTime,index,reduced,speaking&&synced&&s.speed<.25)
     else if(!reduced){
       const nod = speaking && synced ? Math.sin(clock.elapsedTime*3.2)*.075 : 0
@@ -179,13 +184,18 @@ function CrewMember({ crew, index, phase, stage, reduced, checked, speaking, syn
     }
   })
   return <group ref={actor} position={crew.at} scale={crew.actorScale ?? 1} rotation={[0,crew.yaw??0,0]}>
-    <Astronaut index={index} seated={crew.seated} fictionalMarks={false} surname={crew.name.split(' ').at(-1)} late={late}
+    {storyCrew ? <Suspense fallback={null}><group position-z={crew.seated ? .12 : 0}>
+      <AstronautCharacter motion={crew.seated ? 'seated' : 'idle'} name={crew.name} lunar={false}
+        variant={index % 2 ? 'aldrin' : 'armstrong'} pace={reduced ? .05 : speaking ? 1.18 : .77}/>
+    </group></Suspense> : <Astronaut index={index} seated={crew.seated} fictionalMarks={false} surname={crew.name.split(' ').at(-1)} late={late}
       equipment={stage.crewKit??(stage.venue==='surface'||stage.venue==='drive'?'eva':'flight')}
-      rig={(slot,group)=>{joints.current[slot]=group}}/>
+      rig={(slot,group)=>{joints.current[slot]=group}}/>}
   </group>
 }
 
-function StationMarker({ contact, stage, field, run, index, onUse }: Pick<SceneProps,'field'|'run'|'index'|'stage'|'onUse'> & { contact: Contact }) {
+function StationMarker({ contact, stage, field, run, index, onUse, storyCrew }: Pick<SceneProps,'field'|'run'|'index'|'stage'|'onUse'> & {
+  contact: Contact; storyCrew?: boolean
+}) {
   const marker=useRef<Group>(null)
   const button=useRef<HTMLButtonElement>(null)
   const pressed=useRef(false)
@@ -199,7 +209,8 @@ function StationMarker({ contact, stage, field, run, index, onUse }: Pick<SceneP
   useFrame(() => {
     if(!marker.current) return
     const [x,y,z]=contactAt(contact,field)
-    marker.current.position.set(x,y+(name ? 1.87*(contact.actorScale??1) : .21),z)
+    const at = name ? (storyCrew && contact.seated ? 1.54 : 1.87) * (contact.actorScale??1) : .21
+    marker.current.position.set(x,y+at,z)
     if(button.current&&name)button.current.hidden=!activeCheck&&!usableAt(stage,contact,field)
   })
   return <group ref={marker} position={contact.at}><Html center zIndexRange={[4,1]} style={{pointerEvents:'none'}}>
@@ -217,7 +228,7 @@ function StationMarker({ contact, stage, field, run, index, onUse }: Pick<SceneP
 }
 
 function SceneContent(props: SceneProps) {
-  const { chapter, stage, index, phase, run, reduced, field, onUse, fixture, synced }=props
+  const { chapter, stage, index, phase, run, reduced, field, onUse, fixture, synced, quality }=props
   const World=chapter.World
   const check = needsCheck(stage,index,run)
   const fixtures = stage.fixtures.filter(fixture=>available(fixture,index,stage,run))
@@ -226,19 +237,21 @@ function SceneContent(props: SceneProps) {
     <World phase={phase} stage={index} values={run.values} reduced={reduced} rig={field.rig} elapsed={field.elapsed}/>
     {(phase==='play'||phase!=='fail'&&!stage.hideCrewInFilm) && stage.crew.map((crew,i)=><CrewMember key={`${index}-${crew.id}`} crew={crew}
       index={i} phase={phase} stage={stage} reduced={reduced} checked={run.checked.includes(crew.id)}
-      speaking={!!run.line?.name.includes(crew.name)} synced={synced} field={field} late={chapter.id==='rover'||chapter.id==='orion'}/>)}
+      speaking={!!run.line?.name.includes(crew.name)} synced={synced} field={field}
+      late={chapter.id==='rover'||chapter.id==='orion'} storyCrew={quality !== undefined}/>)}
     {phase==='play' && !fixture && <>
       {stage.crew.filter(crew=>!check || !run.checked.includes(crew.id))
-        .map(crew=><StationMarker key={crewKey(crew)} contact={crew} stage={stage} index={index} field={field} run={run} onUse={onUse}/>)}
+        .map(crew=><StationMarker key={crewKey(crew)} contact={crew} stage={stage} index={index} field={field} run={run} onUse={onUse} storyCrew={quality !== undefined}/>)}
       {fixtures.map(fixture=><StationMarker key={fixture.id} contact={fixture} stage={stage} index={index} field={field} run={run} onUse={onUse}/>)}
     </>}
   </>
 }
 
 export default function CampaignScene(props: SceneProps) {
-  return <WebGLBoundary onFailed={props.onFailed}><Canvas dpr={[1,1.5]} shadows
+  const dpr = props.quality === 'low' ? 1 : props.quality === 'medium' ? 1.3 : props.quality === 'high' ? 1.65 : 1.5
+  return <WebGLBoundary onFailed={props.onFailed}><Canvas dpr={[1,dpr]} shadows={props.quality !== 'low'}
     camera={{ position:props.stage.shot.eye,fov:62,near:.035,far:4800 }}
-    gl={{ antialias:true,powerPreference:'high-performance' }} onCreated={props.onReady}>
+    gl={{ antialias:props.quality !== 'low',powerPreference:'high-performance' }} onCreated={props.onReady}>
     <SceneContent {...props}/>
   </Canvas></WebGLBoundary>
 }

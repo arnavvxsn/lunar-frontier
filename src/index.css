@@ -17,6 +17,8 @@
 }
 
 :root {
+  --sans: "DM Sans", Arial, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
   font-family: "DM Sans", Arial, sans-serif;
   color: #202436;
   background: #f7f7f3;

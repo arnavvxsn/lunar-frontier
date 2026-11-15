@@ -1,16 +1,16 @@
 import { useGLTF } from '@react-three/drei'
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, DoubleSide, Euler, Float32BufferAttribute, MathUtils, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
 import type { Group, InstancedMesh, ShaderMaterial } from 'three'
 import { useFrame } from '@react-three/fiber'
 import lunarModule from '../../campaign/command/assets/lunar-module.glb?url'
-import { apolloGround } from '../flight'
-import { finishFor, random, regolithMaps } from '../../outpost/materials'
+import { finishFor, random } from '../../outpost/materials'
 import { Plate, Tube } from '../../outpost/models'
 import type { Position } from '../../outpost/views'
 
 export const cinemaLmDockY = 6.33
 const halfPi = Math.PI / 2
+const landingGearParts = new Set([23, 24, 27, 28, 36, 37, 107, 109, 111, 119])
 
 // The source mesh contains discrete draw groups for the cabin and the landing gear.
 function isAscentPart(index: number) {
@@ -19,13 +19,13 @@ function isAscentPart(index: number) {
     (index >= 120 && index <= 125) || index >= 128
 }
 
-export function EagleStage({ ascent }: { ascent: boolean }) {
+export function EagleStage({ ascent, stowed = false }: { ascent: boolean; stowed?: boolean }) {
   const { scene } = useGLTF(lunarModule, false, false)
   const [model, finishes] = useMemo(() => {
     const model = scene.clone(true)
     const finishes = new Map<MeshStandardMaterial, MeshStandardMaterial>()
     model.children[0]?.children.forEach((part, index) => {
-      part.visible = isAscentPart(index) === ascent
+      part.visible = isAscentPart(index) === ascent && (!stowed || !landingGearParts.has(index))
       if (!part.visible) return
       part.traverse(node => {
         if (!(node instanceof Mesh)) return
@@ -44,11 +44,17 @@ export function EagleStage({ ascent }: { ascent: boolean }) {
       })
     })
     return [model, finishes] as const
-  }, [ascent, scene])
+  }, [ascent, scene, stowed])
   useEffect(() => () => finishes.forEach(finish => finish.dispose()), [finishes])
 
   return <>
     <primitive object={model} scale={[1.469, 1.403, 1.469]} position-y={-.145} />
+    {stowed && Array.from({ length: 4 }, (_, side) => <group key={side} rotation-y={side * halfPi}>
+      <Tube at={[0, 1.68, 2.66]} radius={.091} length={2.13} color="#bdb5a1" finish="alloy" turn={[-.122, 0, 0]} />
+      <Tube at={[0, 2.603, 2.63]} radius={.44} end={.381} length={.1} color="#ad9060" finish="foil" turn={[halfPi, 0, 0]} />
+      <Tube at={[.15, 1.47, 2.66]} radius={.034} length={1.24} color="#a7a499" finish="alloy" turn={[.07, 0, -.16]} />
+      <Tube at={[-.15, 1.47, 2.66]} radius={.034} length={1.24} color="#a7a499" finish="alloy" turn={[.07, 0, .16]} />
+    </group>)}
     {ascent && <group position-y={2.37}>
       <Tube at={[0, .29, 0]} radius={.29} end={.43} length={.57} color="#65584a" finish="alloy" />
       <Tube at={[0, .002, 0]} radius={.427} end={.459} length={.055} color="#282c2a" finish="alloy" />
@@ -56,99 +62,30 @@ export function EagleStage({ ascent }: { ascent: boolean }) {
   </>
 }
 
-export function CinemaGround({ origin, precision }: { origin: Position; precision: number }) {
-  const geometry = useMemo(() => {
-    const extent = 118
-    const floor = apolloGround(origin[0], origin[2])
-    const mesh = new BufferGeometry()
-    const row = precision + 1
-    const vertices = [], uv = [], indices = [], colors = []
-    const rng = random(2219)
-    const grain = new Color()
-    for (let zi = 0; zi < row; zi++) {
-      for (let xi = 0; xi < row; xi++) {
-        const x = (xi / precision - .5) * extent, z = (zi / precision - .5) * extent
-        const worldX = origin[0] + x, worldZ = origin[2] + z
-        const nearEagle = MathUtils.smoothstep(Math.hypot(x, z), 4.5, 7.8)
-        const ripple = apolloGround(worldX, worldZ) - floor
-        const detail = .078 * (Math.sin(x * 3.48 + z * 1.2) + Math.sin(z * 5.08 - x * .562))
-        vertices.push(x, (ripple + detail) * nearEagle, z)
-        uv.push(x / extent + .5, z / extent + .5)
-        grain.setRGB(.71, .66, .59).multiplyScalar(.84 + .16 * Math.sin(x * .27 + z * .106) + rng() * .13)
-        colors.push(grain.r, grain.g, grain.b)
-        if (xi === precision || zi === precision) continue
-        const point = zi * row + xi
-        indices.push(point, point + row, point + 1, point + 1, point + row, point + row + 1)
-      }
-    }
-    mesh.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-    mesh.setAttribute('uv', new Float32BufferAttribute(uv, 2))
-    mesh.setAttribute('color', new Float32BufferAttribute(colors, 3))
-    mesh.setIndex(indices)
-    mesh.computeVertexNormals()
-    return mesh
-  }, [origin, precision])
-  useEffect(() => () => geometry.dispose(), [geometry])
-  const surfaceMaps = useMemo(regolithMaps, [])
-  useEffect(() => () => {
-    surfaceMaps.diffuse.dispose()
-    surfaceMaps.relief.dispose()
-  }, [surfaceMaps])
-  return <>
-    <mesh geometry={geometry} receiveShadow>
-      <meshStandardMaterial vertexColors map={surfaceMaps.diffuse} bumpMap={surfaceMaps.relief} bumpScale={.11} roughness={.97} />
-    </mesh>
-    <mesh position-y={-.32} rotation-x={-halfPi} receiveShadow>
-      <ringGeometry args={[59, 430, 80]} />
-      <meshStandardMaterial color="#706963" roughness={1} />
-    </mesh>
-    <CinemaRocks origin={origin} count={precision * 3} />
-  </>
-}
-
-function CinemaRocks({ origin, count }: { origin: Position; count: number }) {
-  const rock = useRef<InstancedMesh>(null)
-  useLayoutEffect(() => {
-    if (!rock.current) return
-    const object = new Object3D()
-    const rng = random(181108)
-    const color = new Color()
-    const floor = apolloGround(origin[0], origin[2])
-    for (let step = 0; step < count; step++) {
-      const angle = 2 * Math.PI * rng()
-      const range = 5.1 + rng() ** 1.7 * 49
-      const x = range * Math.sin(angle), z = range * Math.cos(angle)
-      const size = .045 + rng() ** 5 * .49
-      object.position.set(x, apolloGround(origin[0] + x, origin[2] + z) - floor + size * .24, z)
-      object.rotation.set(.9 * rng(), 6.28 * rng(), .6 * rng())
-      object.scale.set(size * (1.14 + .7 * rng()), size * (.46 + .8 * rng()), size)
-      object.updateMatrix()
-      rock.current.setMatrixAt(step, object.matrix)
-      color.setRGB(.33, .29, .25).multiplyScalar(.69 + rng() * .56)
-      rock.current.setColorAt(step, color)
-    }
-    rock.current.instanceMatrix.needsUpdate = true
-    if (rock.current.instanceColor) rock.current.instanceColor.needsUpdate = true
-  }, [count, origin])
-  return <instancedMesh ref={rock} args={[undefined, undefined, count]} castShadow receiveShadow>
-    <dodecahedronGeometry args={[1, 0]} />
-    <meshStandardMaterial roughness={1} />
-  </instancedMesh>
-}
-
 const strutPositions = [-2.8, 2.8]
-const frameSections = 12
+const frameSections = 13
+const towerHeight = 121.31
+const towerLevels = 9.08
 
-export function LaunchSite() {
+export function LaunchSite({ time, lift, reduced, night = false }: { time: { current: number }; lift: boolean; reduced: boolean; night?: boolean }) {
   const tower = useRef<InstancedMesh>(null)
+  const arms = useRef<(Group | null)[]>([])
+  useFrame(() => {
+    const elapsed = lift ? reduced ? 3.6 : time.current : 0
+    arms.current.forEach((arm, index) => {
+      if (!arm) return
+      const retract = MathUtils.smootherstep(elapsed, index === 10 ? 0 : .82 + (index % 3) * .085, index === 10 ? .61 : 2.24)
+      arm.rotation.y = .13 + 1.29 * retract
+    })
+  })
   const [struts, walkways] = useMemo(() => {
     const struts: [Vector3, Vector3, number][] = []
     const walkways: Position[] = []
     const add = (a: Position, b: Position, r: number) => struts.push([new Vector3(...a), new Vector3(...b), r])
     const legs = strutPositions.flatMap(x => strutPositions.map(z => [x, z] as const))
-    legs.forEach(([x, z]) => add([x, 0, z], [x, 116.5, z], .49))
+    legs.forEach(([x, z]) => add([x, 0, z], [x, towerHeight - 2.53, z], .49))
     for (let level = 0; level < frameSections; level++) {
-      const y = 2.8 + level * 9.42, next = y + 9.42
+      const y = 1.68 + level * towerLevels, next = y + towerLevels
       strutPositions.forEach(side => {
         add([-2.8, y, side], [2.8, y, side], .35)
         add([side, y, -2.8], [side, y, 2.8], .35)
@@ -176,41 +113,100 @@ export function LaunchSite() {
     tower.current.instanceMatrix.needsUpdate = true
   }, [struts])
   return <>
-    <mesh rotation-x={-halfPi} position-y={-2.15} receiveShadow>
-      <planeGeometry args={[1200, 1200]} />
-      <meshStandardMaterial color="#6c7569" roughness={1} />
+    <PadGround night={night} />
+    <mesh position={[0, -20.83, 0]} rotation-y={Math.PI / 8} receiveShadow>
+      <cylinderGeometry args={[61, 81.2, 10.8, 8]} />
+      <meshStandardMaterial color="#7a827a" {...finishFor('paint')} metalness={.12} roughness={.96} />
     </mesh>
-    <mesh rotation-x={-halfPi} position={[0, -1.98, 51]} receiveShadow>
-      <planeGeometry args={[19, 143]} />
-      <meshStandardMaterial color="#838782" {...finishFor('paint')} roughness={.95} />
-    </mesh>
-    <Plate at={[0, -1.05, 0]} size={[53, 2.1, 45]} color="#71716a" finish="alloy" radius={.4} />
-    <Plate at={[0, -.24, 0]} size={[19, .35, 24]} color="#5c6666" finish="alloy" radius={.17} />
-    {[-1, 1].map(side => <group key={side} position={[31 * side, -1, 16]}>
-      <Plate at={[0, .6, 0]} size={[9.25, 2.63, 6.8]} color="#798370" finish="paint" />
-      <Plate at={[0, 2, 0]} size={[9.63, .24, 7.08]} color="#b2b7aa" finish="alloy" />
-      <Plate at={[0, .62, 3.43]} size={[5.38, .65, .12]} color="#434c4c" finish="alloy" />
+    <Plate at={[0, -14.77, -61.5]} size={[27.6, .52, 87]} turn={[.11, 0, 0]} color="#70776e" finish="paint" />
+    {/* The mobile launcher has a 45 ft square exhaust opening over the flame trench. */}
+    {[-1, 1].map(side => <group key={side}>
+      <Plate at={[15.622 * side, -3.81, 0]} size={[17.526, 7.62, 41.148]} color="#666960" finish="alloy" radius={.1} />
+      <Plate at={[0, -3.81, 13.716 * side]} size={[13.716, 7.62, 13.716]} color="#666960" finish="alloy" radius={.1} />
+      {[-14, 0, 14].map(z => <Plate key={z} at={[15 * side, -10.97, z]} size={[3.65, 6.7, 3.4]} color="#595d54" finish="alloy" radius={.16} />)}
+      {Array.from({ length: 15 }, (_, i) => <Plate key={i} at={[24.43 * side, -3.69, (i - 7) * 2.62]}
+        size={[.18, 6.72, .16]} color={i % 3 ? '#79847e' : '#8e9789'} finish="alloy" />)}
+      <group position={[31 * side, -14.01, 16]}>
+        <Plate at={[0, .6, 0]} size={[9.25, 2.63, 6.8]} color="#798370" finish="paint" />
+        <Plate at={[0, 2, 0]} size={[9.63, .24, 7.08]} color="#b2b7aa" finish="alloy" />
+        <Plate at={[0, .62, 3.43]} size={[5.38, .65, .12]} color="#434c4c" finish="alloy" />
+      </group>
     </group>)}
+    <Plate at={[0, -14.89, 0]} size={[14.02, .34, 77]} color="#3e4747" finish="alloy" />
+    {[32, -34].flatMap(x => [19, -31].map(z => <group key={`${x}:${z}`} position={[x, -14.4, z]}>
+      <Tube at={[0, 3.3, 0]} radius={.105} end={.172} length={6.61} color="#718281" finish="alloy" />
+      <Plate at={[0, 6.43, .06]} size={[1.2, .16, .108]} color="#c3cdc1" finish="alloy" />
+      {[-.46, 0, .46].map(x => <mesh key={x} position={[x, 6.35, .125]}>
+        <boxGeometry args={[.23, .19, .065]} /><meshBasicMaterial color="#fff0cb" />
+      </mesh>)}
+    </group>))}
     <group position={[-11.5, 0, -3.25]}>
       <instancedMesh ref={tower} args={[undefined, undefined, struts.length]} castShadow>
         <boxGeometry args={[1, 1, 1]} />
-        <meshStandardMaterial color="#a4543e" {...finishFor('paint')} />
+        <meshStandardMaterial color="#a74732" {...finishFor('paint')} />
       </instancedMesh>
       {walkways.map(([x, y, z], i) => <group key={y}>
         <Plate at={[x, y, z]} size={[5.7, .27, 5.7]} color="#874630" finish="alloy" />
-        {i > 2 && i < 10 && <>
-          <Plate at={[4.21, y - .43, .96]} size={[3.77, .46, 1.17]} color="#a65c41" finish="alloy" />
-          <Plate at={[4.35, y + .62, 1.51]} size={[4.05, .055, .062]} color="#b36d52" finish="alloy" />
-        </>}
+        {(i === 1 || i > 3 && i < 11) && <group position={[2.52, y + .1, 2.22]} ref={node => { arms.current[i] = node }}>
+          <Plate at={[3.25, -.65, 0]} size={[6.45, .46, 1.3]} color="#aa5642" finish="alloy" radius={.085} />
+          <Plate at={[3.22, .36, -.56]} size={[6.43, .071, .079]} color="#c47353" finish="alloy" />
+          <Plate at={[3.22, .36, .56]} size={[6.43, .071, .079]} color="#c47353" finish="alloy" />
+          {[.33, 2.3, 4.3, 6.04].flatMap(x => [-.52, .52].map(z => <Plate key={`${x}:${z}`} at={[x, -.13, z]}
+            size={[.074, .97, .074]} color="#b36650" finish="alloy" />))}
+          {i === 10
+            ? <Plate at={[6.2, .21, 0]} size={[1.45, 1.95, 1.99]} color="#c1ab90" finish="paint" radius={.065} />
+            : <Tube at={[6.04, -.38, 0]} radius={.21} end={.16} length={.64} color="#b9b39e" finish="alloy" turn={[0, 0, halfPi]} />}
+        </group>}
         <mesh position={[2.86, y + .25, -2.63]}>
           <sphereGeometry args={[.137, 8, 6]} />
           <meshBasicMaterial color={i % 3 ? '#f4d4a1' : '#ff8561'} />
         </mesh>
       </group>)}
-      <Plate at={[3.64, 97.2, .49]} size={[5.4, 2.25, 2.3]} color="#ac8c74" finish="paint" />
-      <Plate at={[6.24, 97.5, .54]} size={[.3, .78, 1.04]} color="#474e46" finish="alloy" />
+      <Plate at={[.75, towerHeight - 1.99, 0]} size={[4.36, 1.81, 4.66]} color="#713e2d" finish="alloy" />
+      <Plate at={[9.13, towerHeight - 1.29, 0]} size={[24.93, .59, 1.08]} color="#9a513a" finish="alloy" />
+      {Array.from({ length: 11 }, (_, i) => <Plate key={i} at={[-.24 + i * 2.15, towerHeight -.69, 0]} size={[2.34, .129, .135]}
+        turn={[0, 0, i % 2 ? .43 : -.43]} color="#ab5841" finish="alloy" />)}
+      <Tube at={[.14, towerHeight + 1.14, -.43]} radius={.044} length={2.28} color="#a38d7b" finish="alloy" />
     </group>
   </>
+}
+
+function PadGround({ night }: { night: boolean }) {
+  return <mesh rotation-x={-halfPi} position-y={-26.23}>
+    <planeGeometry args={[2600, 2600, 1, 1]} />
+    <shaderMaterial uniforms={{ night: { value: Number(night) } }}
+      vertexShader={`
+        varying vec3 world;
+        void main(){
+          vec4 p=modelMatrix*vec4(position,1.);
+          world=p.xyz;
+          gl_Position=projectionMatrix*viewMatrix*p;
+        }`}
+      fragmentShader={`
+        uniform float night;
+        varying vec3 world;
+        float n(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float noise(vec2 p){
+          vec2 g=floor(p), f=fract(p);
+          f=f*f*(3.-2.*f);
+          return mix(mix(n(g),n(g+vec2(1.,0.)),f.x),mix(n(g+vec2(0.,1.)),n(g+1.),f.x),f.y);
+        }
+        void main(){
+          vec2 p=world.xz;
+          float growth=noise(p*.041)*.62+noise(p*.13)*.30+noise(p*.52)*.08;
+          float ditch=smoothstep(.1,1.,sin(p.y*.021+.35*sin(p.x*.017)));
+          float sand=smoothstep(.42,.75,growth+(1.-ditch)*.22);
+          vec3 flora=mix(vec3(.107,.145,.102),vec3(.238,.242,.155),growth);
+          vec3 ground=mix(flora,vec3(.34,.323,.291),sand*.47);
+          float distance=length(cameraPosition-world);
+          vec3 color=mix(ground,vec3(.27,.34,.38),1.-exp(-distance*.0022));
+          float pool=exp(-length(p-vec2(2.,-1.))*.026);
+          color=mix(color,vec3(.009,.017,.027)+pool*vec3(.06,.058,.046),night);
+          gl_FragColor=vec4(color,1.);
+          #include <colorspace_fragment>
+        }`}
+    />
+  </mesh>
 }
 
 const canopyRadius = 12.65
@@ -261,12 +257,24 @@ function Canopy() {
   </>
 }
 
-const canopyPositions: Position[] = [[-15, 29, 1], [0, 38, -8], [15, 29, 2]]
-export function MainParachutes({ time, reduced }: { time: { current: number }; reduced: boolean }) {
+const canopies: { at: Position; turn: Position }[] = [
+  { at: [-15, 29, 1], turn: [-.015, 0, .21] },
+  { at: [0, 38, -8], turn: [.25, 0, 0] },
+  { at: [15, 29, 2], turn: [-.015, 0, -.21] },
+]
+
+export function MainParachutes({ time, reduced, collapsed = false }: { time: { current: number }; reduced: boolean; collapsed?: boolean }) {
   const assembly = useRef<Group>(null)
-  const risers = useMemo(() => new BufferGeometry().setAttribute('position', new Float32BufferAttribute(
-    canopyPositions.flatMap(([x, y, z]) => [x * .77, y - 22.4, z * .77, 0, 2.98, 0]), 3,
-  )), [])
+  const failing = useRef<Group>(null)
+  const tetherEnd = useMemo(() => new Vector3(), [])
+  const risers = useMemo(() => {
+    const geometry = new BufferGeometry()
+    const lines = canopies.flatMap(({ at, turn }) => {
+      const end = new Vector3(0, -23, 0).applyEuler(new Euler(...turn)).add(new Vector3(...at))
+      return [end.x, end.y, end.z, 0, 2.98, 0]
+    })
+    return geometry.setAttribute('position', new Float32BufferAttribute(lines, 3))
+  }, [])
   useEffect(() => () => risers.dispose(), [risers])
   useFrame(() => {
     const group = assembly.current
@@ -274,16 +282,25 @@ export function MainParachutes({ time, reduced }: { time: { current: number }; r
     const t = time.current
     group.rotation.z = reduced ? 0 : .024 * Math.sin(t * 1.6)
     group.rotation.x = reduced ? 0 : .022 * Math.sin(t * 1.14)
+    const canopy = failing.current
+    if (!canopy) return
+    const slack = reduced ? 1 : MathUtils.smootherstep(t, 1.87, 3.99)
+    canopy.position.set(slack * 1.86, 38 - slack * 12.75, -8 - slack * 12.96)
+    canopy.scale.set(1 - slack * .93, 1 + slack * .52, 1 - slack * .9)
+    canopy.rotation.set(.25 + slack * .44, 0, slack * (.18 + .06 * Math.sin(t * 3.3)))
+    canopy.updateMatrix()
+    tetherEnd.set(0, -23, 0).applyMatrix4(canopy.matrix)
+    const points = risers.getAttribute('position')
+    points.setXYZ(2, tetherEnd.x, tetherEnd.y, tetherEnd.z)
+    points.needsUpdate = true
   })
   return <group ref={assembly}>
-    {canopyPositions.map(([x, y, z], i) => <group key={i} position={[x, y, z]} rotation={[i === 1 ? .25 : -.015, 0, -.21 * Math.sign(x)]}>
-      <Canopy />
-    </group>)}
+    {canopies.map(({ at, turn }, i) => <group key={i} position={at} rotation={turn} ref={collapsed && i === 1 ? failing : undefined}><Canopy /></group>)}
     <lineSegments geometry={risers}><lineBasicMaterial color="#e4dac8" transparent opacity={.76} /></lineSegments>
   </group>
 }
 
-export function RecoveryCarrier() {
+export function RecoveryCarrier({ amphibious = false }: { amphibious?: boolean }) {
   const hull = useMemo(() => {
     const geometry = new BoxGeometry(29, 9.8, 144, 5, 4, 22)
     const points = geometry.getAttribute('position')
@@ -297,12 +314,12 @@ export function RecoveryCarrier() {
     return geometry
   }, [])
   useEffect(() => () => hull.dispose(), [hull])
-  return <group position={[61, 3.2, -164]} rotation-y={-.61}>
+  return <group position={[-310, -.61, -613]} rotation-y={1.09} scale={amphibious ? [1.24, 1.43, 1.28] : 1.58}>
     <mesh geometry={hull}>
       <meshStandardMaterial color="#3d5562" {...finishFor('alloy')} />
     </mesh>
     <Plate at={[0, 5.37, 4]} size={[35, .67, 136]} color="#4b5654" finish="alloy" radius={.65} />
-    <Plate at={[-6.1, 5.2, -12.1]} size={[29, .57, 60]} turn={[0, .118, 0]} color="#455158" finish="alloy" radius={.92} />
+    {!amphibious && <Plate at={[-6.1, 5.2, -12.1]} size={[29, .57, 60]} turn={[0, .118, 0]} color="#455158" finish="alloy" radius={.92} />}
     <Plate at={[0, 5.74, -4]} size={[.22, .015, 122]} color="#d8cfb9" />
     {[-1, 1].map(side => <Plate key={side} at={[side * 15.2, 5.77, 3]} size={[.095, .021, 126]} color="#e7ba66" />)}
     <group position={[13.5, 5.65, -4]}>
@@ -322,8 +339,8 @@ export function RecoveryHelicopter({ time, reduced }: { time: { current: number 
   useFrame(() => {
     if (!root.current || !rotor.current) return
     const t = reduced ? 4 : time.current
-    root.current.position.set(-42 + t * 3.65, 23.6 + Math.cos(t * .59) * 1.82, -45 + t * 1.18)
-    root.current.rotation.set(-.04, 1.89 - t * .018, -.08 + .029 * Math.sin(t * .73))
+    root.current.position.set(-27.5 - t * .42, 9.9 + Math.cos(t * .59) * .76, -49 + t * 1.45)
+    root.current.rotation.set(-.04, -.36 - t * .019, -.08 + .029 * Math.sin(t * .73))
     rotor.current.rotation.y = t * 47
   })
   return <group ref={root}>
@@ -421,14 +438,14 @@ export function Ocean({ time, recovery, reduced }: { time: { current: number }; 
   </mesh>
 }
 
-export function WakeLines({ time, phase }: { time: { current: number }; phase: 'entry' | 'engine' }) {
+export function WakeLines({ time }: { time: { current: number } }) {
   const geometries = useMemo(() => {
-    const count = phase === 'entry' ? 17 : 9
+    const count = 17
     const rng = random(2554)
     return Array.from({ length: count }, (_, i) => {
       const a = i * Math.PI * 2 / count
-      const startRadius = phase === 'entry' ? 1.84 : .34
-      const length = (phase === 'entry' ? 4.1 : 2.8) + rng() * 5.1
+      const startRadius = 1.84
+      const length = 4.1 + rng() * 5.1
       const path = new CatmullRomCurve3([
         new Vector3(Math.cos(a) * startRadius, 0, Math.sin(a) * startRadius),
         new Vector3(Math.cos(a) * (startRadius * 1.55), length * .19, Math.sin(a) * (startRadius * 1.55)),
@@ -438,7 +455,7 @@ export function WakeLines({ time, phase }: { time: { current: number }; phase: '
       const samples = path.getPoints(24)
       return new BufferGeometry().setFromPoints(samples.slice(0, -1).flatMap((point, step) => [point, samples[step + 1]]))
     })
-  }, [phase])
+  }, [])
   const group = useRef<Group>(null)
   useEffect(() => () => geometries.forEach(geometry => geometry.dispose()), [geometries])
   useFrame(() => {

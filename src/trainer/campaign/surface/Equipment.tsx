@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react'
+import type { RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { containFace, displayFace } from '../../outpost/displayFace'
 import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, MathUtils, SRGBColorSpace } from 'three'
@@ -15,12 +16,18 @@ const light = '#e0dbbb'
 const canvas = '#b9ad90'
 const pi = Math.PI
 
-export function MET({at,inUse,towed,rig,reduced}: Pick<WorldProps,'rig'|'reduced'> & {at:Position;inUse:boolean;towed:boolean}) {
+export function MET({at,inUse,towed,rig,reduced,rollingDistance,handleAngle}: Pick<WorldProps,'rig'|'reduced'> & {
+  at:Position;inUse:boolean;towed:boolean;rollingDistance?:RefObject<number>;handleAngle?:number
+}) {
   const cart=useRef<Group>(null)
   const wheels=useRef<(Group|null)[]>([])
   useFrame((_,dt)=>{
     const visible=cart.current
-    if(!visible || !towed)return
+    if(!visible)return
+    if(rollingDistance&&!reduced){
+      wheels.current.forEach(wheel=>{if(wheel)wheel.rotation.x=rollingDistance.current/.202})
+    }
+    if(!towed)return
     const actor=rig.current
     const x=actor.x+Math.sin(actor.yaw)*1.63,z=actor.z+Math.cos(actor.yaw)*1.63
     const priorX=visible.position.x,priorZ=visible.position.z
@@ -53,8 +60,10 @@ export function MET({at,inUse,towed,rig,reduced}: Pick<WorldProps,'rig'|'reduced
       <Tube at={[0,-.029,.595]} radius={.021} length={.33} color={metal} turn={[.37,0,0]} finish="alloy"/>
       <Plate at={[0,-.179,.55]} size={[.07,.029,.087]} color="#73766f" radius={.009}/>
     </group>)}
-    <Tube at={[0,.602,.72]} radius={.022} length={.93} turn={[1.15,0,0]} color={metal} finish="alloy"/>
-    <Tube at={[0,.784,1.145]} radius={.034} length={.26} turn={[0,0,pi*.5]} color="#5f6156" finish="rubber"/>
+    <group position={[0,.407,.295]} rotation-x={handleAngle === undefined ? 0 : MathUtils.degToRad((68 - handleAngle) * .33)}>
+      <Tube at={[0,.195,.425]} radius={.022} length={.93} turn={[1.15,0,0]} color={metal} finish="alloy"/>
+      <Tube at={[0,.377,.85]} radius={.034} length={.26} turn={[0,0,pi*.5]} color="#5f6156" finish="rubber"/>
+    </group>
     <Plate at={[0,.67,.485]} size={[.29,.017,.217]} color="#aaa79a" turn={[.44,0,0]} radius={.012}/>
     <Decal at={[0,.686,.487]} size={[.25,.18]} title="FRA MAURO" subtitle="EVA MAP · EAST TRAVERSE" turn={[-1.13,0,0]} branded={false} accent="#574a3b"/>
     <Plate at={[.173,.623,.079]} size={[.26,.214,.34]} color="#c4bca7" finish="fabric" radius={.03}/>

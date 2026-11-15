@@ -26,7 +26,7 @@ export function LightningWorld(props: WorldProps) {
   return <>
     <LaunchBackdrop {...props}/>
     {!isExterior(phase)&&<FlightLight fault={warn}/>}
-    {(stage>=2||phase!=='film')&&<CommandModule name="Yankee Clipper" code="APOLLO 12 · CM-108" interior={!isExterior(phase)} fault={warn}>
+    {(stage>=2||phase!=='film')&&<CommandModule name="Yankee Clipper" code="APOLLO 12 · CM-108" mission={12} interior={!isExterior(phase)} fault={warn}>
       {stage===0&&<>
         <Lever at={consoles.preflight} label="BACKUP BATTERIES" detail="CAPSULE POWER" active={!!values.batteries} guarded/>
         <InstrumentBank at={[-.61,.61,-.813]} size={[.36,.24]} name="START CHECK" value={values.batteries?'BACKUP ONLINE':'COUCH CHECK'}/>
@@ -45,7 +45,7 @@ export function LightningWorld(props: WorldProps) {
         <Display at={[.512,1.056,-.814]} size={[.38,.132]} label="INERTIAL PLATFORM" value={values.orbit===4?'REFERENCE SET':'REALIGN'} tint={values.orbit===4?screen:warm}/>
       </>}
     </CommandModule>}
-    {stage>=2&&<ServiceModule/>}
+    {stage>=2&&<ServiceModule mission={12}/>}
   </>
 }
 
@@ -57,8 +57,8 @@ function DockedLunar({ interior=false, cold=false }: { interior?:boolean; cold?:
 
 function DockedCommand({ cold=false, reduced }: { cold?:boolean; reduced:boolean }) {
   return <group position={[0,5.757,.135]} rotation={[0,0,Math.PI]}>
-    <CommandModule name="Odyssey" code="APOLLO 13 · CM-109" cold={cold}/>
-    <ServiceModule damaged/>
+    <CommandModule name="Odyssey" code="APOLLO 13 · CM-109" mission={13} cold={cold}/>
+    <ServiceModule mission={13} damaged/>
     <Venting reduced={reduced}/>
   </group>
 }
@@ -171,10 +171,10 @@ export function LifeboatWorld({ stage, phase, values, reduced, elapsed }: WorldP
   return <>
     <SpaceBackdrop cabin={phase==='play'||stage===2||stage===3} stars={!ended} moon={stage===3?{at:[35,-26,-87],radius:29}:undefined}
       earth={ended?undefined:{at:[stage===3?-8.9:(stage===0?-11:9.1),stage===3?13.33-((values.horizon??0)*1.23):4.3,-35],size:stage===3?9.2:stage>=4?12.58:3.19}}/>
-    {!ended&&<FlightLight cold={cold} fault={emergency}/>}
+    {!ended&&<FlightLight cold={cold} fault={emergency} drained={inCM && cold && !values.reentryBus}/>}
     {!ended&&emergency&&<pointLight position={[.62,1.19,-.64]} color="#eb774d" intensity={4.6} distance={2.9}/>}
     {inCM ? <>
-      <CommandModule name="Odyssey" code="APOLLO 13 · CM-109" interior={!ended} fault={emergency} cold={cold}>
+      <CommandModule name="Odyssey" code="APOLLO 13 · CM-109" mission={13} interior={!ended} fault={emergency} cold={cold}>
         {stage===0&&<>
           <Display at={[.527,1.083,-.807]} size={[.40,.15]} label="O₂ QUANTITY" value={values.pressure?'TANK 2 / DEPLETED':'OFF SCALE'} tint={warm}/>
           <MechGauge at={[-.203,.752,-.873]} radius={.086} title="TANK 2" sensor="O₂ PSI" level={values.pressure?.035:.23} caution/>
@@ -190,7 +190,7 @@ export function LifeboatWorld({ stage, phase, values, reduced, elapsed }: WorldP
         </>}
       </CommandModule>
       {!jettisoned&&<>
-        <ServiceModule damaged/><DockedLunar/><Venting reduced={reduced}/>
+        <ServiceModule mission={13} damaged/><DockedLunar/><Venting reduced={reduced}/>
         {phase==='film'&&stage===0&&<OxygenFailure elapsed={elapsed} reduced={reduced}/>}
       </>}
     </> : <>
@@ -239,7 +239,7 @@ export function OrionWorld({ stage, phase, values, reduced, elapsed }: WorldProp
     <SpaceBackdrop cabin={phase==='play'||stage>=3&&!landed} surface={!inCM} moon={inCM?{at:[0,-34,-63],radius:34.15}:undefined} earth={inCM?{at:[-15.3,7.68,-54],size:2.47}:undefined}/>
     {!landed&&<FlightLight fault={stage===0&&!values.hold}/>}
     {inCM ? <>
-      <CommandModule name="Casper" code="APOLLO 16 · CM-113" interior={!isExterior(phase)} fault={stage===0 && !values.hold}>
+      <CommandModule name="Casper" code="APOLLO 16 · CM-113" mission={16} interior={!isExterior(phase)} fault={stage===0 && !values.hold}>
         {stage===0&&<>
           <RotaryControl at={consoles.secondary} label="YAW · SECONDARY" position={values.secondary??0} target={3}/>
           <Lever at={consoles.hold} label="HOLD BURN" detail="KEEP BOTH SHIPS IN ORBIT" active={!!values.hold} guarded/>
@@ -251,7 +251,7 @@ export function OrionWorld({ stage, phase, values, reduced, elapsed }: WorldProp
           <Display at={[.532,1.093,-.809]} size={[.38,.143]} label="GROUND REVIEW" value={values.go?'GO FOR ORION':'WAITING FOR GO'} tint={values.go?screen:warm}/>
         </>}
       </CommandModule>
-      <ServiceModule simBay oscillation={stage===0&&!values.hold&&!reduced}/>
+      <ServiceModule mission={16} bayOpen oscillation={stage===0&&!values.hold&&!reduced}/>
       <group ref={ship} position={[8.78,-3.0,-15.44]} rotation={[.06,2.51,.14]}>
         <LunarModule name="Orion" code="APOLLO 16 · LM-11"/>
       </group>

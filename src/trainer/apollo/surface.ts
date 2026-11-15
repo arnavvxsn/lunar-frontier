@@ -1,11 +1,11 @@
-import { antaresDimensions } from '../campaign/antares/layout'
+import { lunarModuleFootpadZ } from '../campaign/antares/layout'
 import { apolloGround } from './flight'
 
 export type EvaBeat = 'footpad' | 'step' | 'survey' | 'sample'
 export type SamplePatch = 'slab' | 'soil'
 
 export const eagleHeading = -.47
-export const ladderPadZ = antaresDimensions.span / 2 - .46
+export const ladderPadZ = lunarModuleFootpadZ
 export const soilPatch = { x: .91, z: ladderPadZ + 2.54 }
 export const slabPatch = { x: -1.37, z: ladderPadZ + 2.76 }
 export const stepSeconds = 1.45

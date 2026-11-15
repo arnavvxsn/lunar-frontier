@@ -56,7 +56,7 @@ function WireWheel({side}: {side:number}) {
   </>
 }
 
-function Fender({outer}:{outer:number}) {
+function Fender({outer, repaired}:{outer:number;repaired?:boolean}) {
   return <group position={[outer*.024,0,0]}>
     <mesh rotation={[0,0,-pi*.5]} castShadow>
       <cylinderGeometry args={[.459,.459,.315,25,1,true,pi*1.02,pi*.96]}/>
@@ -66,6 +66,18 @@ function Fender({outer}:{outer:number}) {
       <cylinderGeometry args={[.447,.447,.318,25,1,true,pi*1.02,pi*.96]}/>
       <meshStandardMaterial color="#d29966" roughness={.82} metalness={.06} side={2}/>
     </mesh>
+    {repaired && <group position={[0,.303,.360]} rotation-x={-.62}>
+      {[-.122,-.040,.042,.123].map((x,i)=><Plate key={x} at={[x,i*.002,.069]} size={[.090,.012,.269]}
+        color={i%2?'#c5b89a':'#cfc2a8'} finish="fabric" radius={.003}/>)}
+      <Fittings color="#857d68" pieces={Array.from({length:10},(_,i)=>({at:[(i%5-2)*.052,.012,(Math.floor(i/5)-.5)*.13+.070],
+        size:[.052,.002,.003],turn:[0,(i%3-1)*.24,0]}))}/>
+      <Plate at={[0,.013,.129]} size={[.340,.010,.059]} color="#99978b" finish="fabric" radius={.004}/>
+      <Plate at={[0,.014,.214]} size={[.338,.009,.038]} color="#a09d91" finish="fabric" radius={.004}/>
+      {[-.129,.129].map(x=><group key={x} position={[x,.020,-.009]}>
+        <Plate at={[0,0,0]} size={[.056,.040,.102]} color="#777f76" finish="alloy" radius={.006}/>
+        <Tube at={[0,.025,.017]} radius={.014} length={.038} color="#9e9a83" finish="alloy"/>
+      </group>)}
+    </group>}
   </group>
 }
 
@@ -92,7 +104,7 @@ function DriverStation({power,rear,at}: {power:boolean;rear:boolean;at:Position}
   </group>
 }
 
-function Frame({power,rear,cargo}: {power:boolean;rear:boolean;cargo:boolean}) {
+function Frame({power,rear,cargo,label}: {power:boolean;rear:boolean;cargo:boolean;label:string}) {
   return <>
     <Plate at={[0,.44,-.02]} size={[1.46,.147,2.77]} color="#9aa29d" finish="alloy" radius={.058}/>
     <Plate at={[0,.537,.12]} size={[1.38,.045,1.92]} color="#aeb4b2" finish="alloy" radius={.02}/>
@@ -122,7 +134,7 @@ function Frame({power,rear,cargo}: {power:boolean;rear:boolean;cargo:boolean}) {
     <Cable points={[[.137,.842,-.370],[.246,.66,-.43],[.22,.567,-.63],[.29,.575,-1.02]]} radius={.017} color="#443a35"/>
     <Cable points={[[.10,.36,-1.05],[.11,.384,-.55],[.08,.38,.50],[.18,.39,1.02]]} radius={.027} color={warm}/>
     <Block at={[.15,.551,-1.424]} size={[.44,.12,.086]} turn={[.2,0,0]} color="#4f504b"/>
-    <Decal at={[.15,.551,-1.47]} size={[.395,.108]} title="LRV–1" subtitle="APOLLO 15" branded={false} turn={[.2,pi,0]} accent="#655d4b"/>
+    <Decal at={[.15,.551,-1.47]} size={[.395,.108]} title={label === 'APOLLO 17' ? 'LRV–3' : label === 'APOLLO 16' ? 'LRV–2' : 'LRV–1'} subtitle={label} branded={false} turn={[.2,pi,0]} accent="#655d4b"/>
     <Tube at={[.59,1.026,-1.22]} radius={.025} length={.89} color={steel}/>
     <Tube at={[.59,1.465,-1.22]} radius={.107} end={.031} length={.085} color="#c7ba91"/>
     <mesh position={[-.58,1.72,-1.02]} rotation={[.44,0,-.58]}>
@@ -139,7 +151,9 @@ function Frame({power,rear,cargo}: {power:boolean;rear:boolean;cargo:boolean}) {
   </>
 }
 
-export function HistoricalRover({rig,active,reduced,values,park=roverPark}: Pick<WorldProps,'rig'|'reduced'|'values'> & {active:boolean;park?:Position}) {
+export function HistoricalRover({
+  rig,active,reduced,values,park=roverPark,ground=roverGround,label='APOLLO 15',repairedFender=false,
+}: Pick<WorldProps,'rig'|'reduced'|'values'> & {active:boolean;park?:Position;ground?:(x:number,z:number)=>number;label?:string;repairedFender?:boolean}) {
   const model=useRef<Group>(null)
   const joints=useRef<(Group|null)[]>([])
   const wheels=useRef<(Group|null)[]>([])
@@ -150,7 +164,7 @@ export function HistoricalRover({rig,active,reduced,values,park=roverPark}: Pick
     if(!rover)return
     const state=rig.current
     const [x,,z] = active ? [state.x,0,state.z] : park
-    rover.position.set(x,roverGround(x,z)+.012,z)
+    rover.position.set(x,ground(x,z)+.012,z)
     rover.rotation.set(active?state.pitch:0,active?state.yaw:0,active?state.roll:0,'YXZ')
     const yaw=active?state.yaw:0
     const movement=Math.atan2(Math.sin(yaw-heading.current),Math.cos(yaw-heading.current))
@@ -163,7 +177,7 @@ export function HistoricalRover({rig,active,reduced,values,park=roverPark}: Pick
     heading.current=yaw
   })
   return <group ref={model} position={park}>
-    <Frame power={Boolean(values.rear)} rear={Boolean(values.rear)} cargo={Boolean(values.loadLrv)}/>
+    <Frame power={Boolean(values.rear)} rear={Boolean(values.rear)} cargo={Boolean(values.loadLrv)} label={label}/>
     {sides.flatMap((side,sideIndex)=>sides.map((axle,axleIndex)=>{
       const index=sideIndex*2+axleIndex
       const z=axle*1.143
@@ -174,7 +188,7 @@ export function HistoricalRover({rig,active,reduced,values,park=roverPark}: Pick
         <Plate at={[side*.72,.435,z]} size={[.22,.137,.20]} color="#646d6a" finish="alloy" radius={.027}/>
         <group position={[side*.91,wireRadius,z]} ref={node=>{joints.current[index]=node}}>
           <group ref={node=>{wheels.current[index]=node}}><WireWheel side={side}/></group>
-          <Fender outer={side}/>
+          <Fender outer={side} repaired={repairedFender && side > 0 && axle > 0}/>
         </group>
       </group>
     }))}

@@ -12,7 +12,7 @@ Use `gltfpack` 1.3 and Node with `sharp` available. Download the [rigged CC0 GLB
 
 ```sh
 gltfpack -i astronaut-in-spacesuit-rigged.glb -o packed.glb -si 0.24 -sp -sv -cc -kn -vpf
-node repackSuit.mjs packed.glb a7l.glb
+node repackSuit.mjs astronaut-in-spacesuit-rigged.glb packed.glb a7l.glb
 ```
 
 The repack script applies the A7L-inspired cloth palette and visor finish, then sizes the texture maps and updates the binary asset without touching its skeletal weights.

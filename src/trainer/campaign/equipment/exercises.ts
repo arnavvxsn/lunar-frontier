@@ -12,6 +12,7 @@ export type Align = Base & {
 type PositionNames = readonly [string,string]
 export type Trace = Base & {
   type:'trace'; start:number; finish:number; checkpoint:number; links:[number,number][]; labels:Record<number,string>; blocked:number[]
+  terrain?:true
 }
 export type Seal = Base & { type:'seal'; rings:{ label:string; start:number; stop:number; tint:string }[]; check:string }
 export type Wave = Base & { type:'wave'; start:Position; target:Position; labels:PositionNames }

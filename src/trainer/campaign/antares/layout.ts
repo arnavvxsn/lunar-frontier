@@ -1,6 +1,21 @@
 import type { Position } from '../../outpost/views'
 
-export const antaresDimensions = { height: 6.985, span: 9.449, ascentWidth: 4.293, cabinWidth: 2.337, floor: 3.18, face: 1.26 }
+const inch = .0254
+
+export const antaresDimensions = {
+  height: 6.985, span: 9.449, ascentWidth: 4.293, cabinWidth: 92 * inch,
+  flightStationDepth: 42 * inch, flightStationSpacing: 44 * inch, hatch: 32 * inch, dockingTunnel: 32 * inch,
+  floor: 3.18, face: 1.26,
+}
+
+export const lunarModuleFootpadZ = antaresDimensions.span / 2 - .46
+export const lunarModuleLadder = { count: 9, rungSize: [.553, .037, .079] as Position, standOff: .315, topZ: 2.31 }
+
+export function lunarModuleRung(rank: number): Position {
+  const step = rank / (lunarModuleLadder.count - 1)
+  const baseZ = lunarModuleFootpadZ - .147
+  return [0, .756 + step * 2.34, baseZ - step * (baseZ - lunarModuleLadder.topZ)]
+}
 
 export const antaresControlPositions = {
   circuit: [.72, 1.12, -.77] as Position,

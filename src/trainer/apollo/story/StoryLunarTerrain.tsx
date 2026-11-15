@@ -1,19 +1,29 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { RefObject } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { useTexture } from '@react-three/drei'
 import {
   CanvasTexture, Color, DynamicDrawUsage, Float32BufferAttribute, IcosahedronGeometry, Object3D,
   PlaneGeometry, SRGBColorSpace,
 } from 'three'
 import type { InstancedMesh } from 'three'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { lunarReflection, regolithMaps } from '../../outpost/materials'
-import earthMap from '../../campaign/command/textures/earth.jpg'
 import type { EvaQuality, EvaSite } from './evaSite'
+import { LunarSky } from './LunarSky'
+import { landingSun, solarDirection } from './lunarLighting'
 
-const terrainWidth = 320
+const traverseHalfWidth = 135
+const horizonHalfWidth = 510
 
-export function StoryLunarTerrain({ site, quality }: { site: EvaSite; quality: EvaQuality }) {
+function terrainAxis(unit: number) {
+  const distance = Math.abs(unit)
+  if (distance <= .77) return unit * traverseHalfWidth / .77
+  const outer = (distance - .77) / .23
+  return Math.sign(unit) * (traverseHalfWidth + (horizonHalfWidth - traverseHalfWidth) * outer ** 1.65)
+}
+export function StoryLunarTerrain({ site, quality, sun, castShadows = true }: {
+  site: EvaSite; quality: EvaQuality; sun?: { azimuth: number; elevation: number }; castShadows?: boolean
+}) {
   const shadowRocks = useRef<InstancedMesh>(null)
   const distantRocks = useRef<InstancedMesh>(null)
   const maps = useMemo(() => regolithMaps(), [])
@@ -22,40 +32,57 @@ export function StoryLunarTerrain({ site, quality }: { site: EvaSite; quality: E
     origin.position.set(site.landing.x, site.elevation, site.landing.z)
     return origin
   }, [site])
-  const earth = useTexture(earthMap)
   const surface = useMemo(() => {
     const segments = quality === 'high' ? 256 : quality === 'medium' ? 208 : 156
-    const geometry = new PlaneGeometry(terrainWidth, terrainWidth, segments, segments)
-      .rotateX(-Math.PI / 2).translate(site.landing.x, 0, site.landing.z)
+    const geometry = new PlaneGeometry(2, 2, segments, segments).rotateX(-Math.PI / 2)
     const position = geometry.attributes.position
+    const uv = geometry.attributes.uv
     const shades = new Float32Array(position.count * 3)
+    const [r, g, b] = site.style?.tint ?? [1, 1, 1]
     for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), z = position.getZ(i)
-      position.setY(i, site.ground(x, z))
-      const shade = .67 + .043 * Math.sin(x * .14 + z * .31) + .036 * Math.cos(x * .11 - z * .13)
-      shades[i * 3] = shade * 1.01
-      shades[i * 3 + 1] = shade
-      shades[i * 3 + 2] = shade * .985
+      const localX = terrainAxis(position.getX(i)), localZ = terrainAxis(position.getZ(i))
+      const x = site.landing.x + localX, z = site.landing.z + localZ
+      const height = site.ground(x, z)
+      position.setXYZ(i, x, height, z)
+      uv.setXY(i, localX / 320 + .5, .5 - localZ / 320)
+      const variation = site.style ? .019 * Math.sin(x * .028 + z * .083) + .012 * Math.sin(x * .47 - z * .35) : 0
+      const shade = .67 + .043 * Math.sin(x * .14 + z * .31) + .036 * Math.cos(x * .11 - z * .13) + variation
+      shades[i * 3] = shade * r * 1.01
+      shades[i * 3 + 1] = shade * g
+      shades[i * 3 + 2] = shade * b * .985
     }
     geometry.setAttribute('color', new Float32BufferAttribute(shades, 3))
     geometry.computeVertexNormals()
     return geometry
   }, [site, quality])
   const rocks = useMemo(() => {
-    const geometry = new IcosahedronGeometry(1, 1)
-    const position = geometry.attributes.position
-    for (let i = 0; i < position.count; i++) {
-      const x = position.getX(i), y = position.getY(i), z = position.getZ(i)
-      const wear = .9 + .15 * Math.cos(x * 9.2 + y * 14.5 + z * 7.7)
-      position.setXYZ(i, x * wear + .13 * y, y * wear, z * wear)
+    const shell = new IcosahedronGeometry(1, quality === 'low' ? 1 : 3)
+    const points = shell.attributes.position
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i), y = points.getY(i), z = points.getZ(i)
+      const fault = Math.cos(x * 6.2 + y * .8 + z * 3.4)
+      const coarse = Math.sin(x * 3.8 + z * 5.2) * Math.cos(y * 5.1 - z * 1.7)
+      const wear = .91 + coarse * .18 + fault * .075
+      points.setXYZ(i, x * wear + .15 * y, Math.min(.82, y * wear) * .91 + x * .09, z * wear * (1 + x * .23))
     }
+    shell.deleteAttribute('normal')
+    const geometry = mergeVertices(shell)
+    shell.dispose()
     geometry.computeVertexNormals()
     return geometry
-  }, [])
+  }, [quality])
+  const rockMaps = useMemo(() => {
+    const color = maps.diffuse.clone()
+    const bump = maps.relief.clone()
+    color.repeat.set(.8,.8)
+    bump.repeat.set(1.65,1.65)
+    return { color, bump }
+  }, [maps])
 
   useEffect(() => () => { maps.diffuse.dispose(); maps.relief.dispose() }, [maps])
   useEffect(() => () => surface.dispose(), [surface])
   useEffect(() => () => rocks.dispose(), [rocks])
+  useEffect(() => () => { rockMaps.color.dispose(); rockMaps.bump.dispose() }, [rockMaps])
   useLayoutEffect(() => {
     const close = shadowRocks.current, distant = distantRocks.current
     if (!close || !distant) return
@@ -84,30 +111,30 @@ export function StoryLunarTerrain({ site, quality }: { site: EvaSite; quality: E
   }, [quality, site])
 
   const { x, z } = site.landing
+  const mission = site.number ?? 11
+  const direction = solarDirection(sun ?? landingSun[mission])
   const shadowSize = quality === 'high' ? 2048 : 1024
+  const shadowRange = site.style ? 52 : 34
   return <>
     <primitive attach="environment" object={lunarReflection(false)} />
     <color attach="background" args={['#010102']} />
     <hemisphereLight args={['#e1dfd9', '#6b655e', .94]} />
     <ambientLight intensity={.21}/>
     <primitive object={target}/>
-    <directionalLight position={[x + 118, site.elevation + 22.3, z - 2.5]} target={target} color="#fff7ec"
-      intensity={3.35} castShadow={quality !== 'low'} shadow-mapSize={[shadowSize, shadowSize]}
-      shadow-camera-left={-34} shadow-camera-right={34} shadow-camera-top={28} shadow-camera-bottom={-28}
-      shadow-camera-near={1} shadow-camera-far={204} shadow-normalBias={.041} shadow-bias={-.000045}/>
+    <directionalLight position={[x + direction.x * 120, site.elevation + direction.y * 120, z + direction.z * 120]} target={target} color="#fff7ec"
+      intensity={3.35} castShadow={castShadows && quality !== 'low'} shadow-mapSize={[shadowSize, shadowSize]}
+      shadow-camera-left={-shadowRange} shadow-camera-right={shadowRange} shadow-camera-top={28} shadow-camera-bottom={-28}
+      shadow-camera-near={1} shadow-camera-far={204} shadow-normalBias={site.style ? .064 : .041} shadow-bias={site.style ? -.00011 : -.000045}/>
     <mesh geometry={surface} receiveShadow>
       <meshStandardMaterial map={maps.diffuse} bumpMap={maps.relief} bumpScale={.062} vertexColors roughness={.99} />
     </mesh>
     <instancedMesh ref={shadowRocks} args={[rocks, undefined, site.stones.length]} castShadow receiveShadow>
-      <meshStandardMaterial roughness={.98} bumpMap={maps.relief} bumpScale={.021} />
+      <meshStandardMaterial roughness={.98} map={rockMaps.color} bumpMap={rockMaps.bump} bumpScale={.085} />
     </instancedMesh>
     <instancedMesh ref={distantRocks} args={[rocks, undefined, site.stones.length]} receiveShadow>
-      <meshStandardMaterial roughness={1} />
+      <meshStandardMaterial roughness={1} map={rockMaps.color} />
     </instancedMesh>
-    <mesh position={[x - 66, 152, z + 3]} rotation={[.18, .86, -.23]}>
-      <sphereGeometry args={[2.73, 28, 20]} />
-      <meshBasicMaterial map={earth} color="#d7dbed" toneMapped={false}/>
-    </mesh>
+    <LunarSky mission={mission} sun={sun}/>
   </>
 }
 
@@ -116,7 +143,8 @@ export type Bootprint = { x: number; y: number; z: number; yaw: number; time: nu
 export function Bootprints({ prints }: { prints: RefObject<Bootprint[]> }) {
   const mesh = useRef<InstancedMesh>(null)
   const marker = useMemo(() => new Object3D(), [])
-  const [texture, written] = useMemo(() => {
+  const written = useRef(-1)
+  const texture = useMemo(() => {
     const canvas = document.createElement('canvas')
     canvas.width = 48
     canvas.height = 80
@@ -135,14 +163,14 @@ export function Bootprints({ prints }: { prints: RefObject<Bootprint[]> }) {
     }
     const map = new CanvasTexture(canvas)
     map.colorSpace = SRGBColorSpace
-    return [map, { last: -1 }]
+    return map
   }, [])
   useEffect(() => () => texture.dispose(), [texture])
   useFrame(() => {
     const instance = mesh.current
     const log = prints.current
-    if (!instance || written.last === log.at(-1)?.time) return
-    written.last = log.at(-1)?.time ?? -1
+    if (!instance || written.current === log.at(-1)?.time) return
+    written.current = log.at(-1)?.time ?? -1
     log.forEach((print, index) => {
       marker.position.set(print.x, print.y + .035, print.z)
       marker.rotation.set(-Math.PI / 2, 0, -print.yaw)

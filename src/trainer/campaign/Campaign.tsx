@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent } from 'react'
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, AudioLines, Check, ChevronUp, CirclePause, CirclePlay, RadioTower, VolumeOff } from 'lucide-react'
 import { useMissionAudio } from '../outpost/sound'
 import { useMouseLock } from '../outpost/useMouseLock'
+import type { GraphicsQuality } from '../apollo/story/progress'
 import CampaignScene from './CampaignScene'
 import type { FieldFix } from './CampaignScene'
 import { available, beginStage, consumeBudget, contactKey, finishedStage, needsCheck, operateContact, usableAt } from './run'
@@ -20,10 +21,20 @@ const moves = new Set<string>([...movement,'KeyA','KeyW','KeyS','KeyD','ShiftLef
 const directionNames = ['Move left','Move forward','Move back','Move right']
 const arrows = [ArrowLeft,ArrowUp,ArrowDown,ArrowRight]
 
-export type CampaignResume = { stage: number; report: boolean; onCheckpoint: (stage: number, report: boolean) => void }
+export type CampaignResume = {
+  stage: number
+  report: boolean
+  onCheckpoint: (stage: number, report: boolean) => void
+  reportTitle?: string
+  quality?: GraphicsQuality
+  initialPlay?: boolean
+  deferEndingPhotos?: boolean
+  completeLabel?: string
+  onComplete?: () => void
+}
 
 export default function Campaign({ chapter, onBack, resume }: { chapter: Chapter; onBack: () => void; resume?: CampaignResume }) {
-  const [phase,setPhase]=useState<WorldProps['phase']>(resume?.report ? 'report' : 'film')
+  const [phase,setPhase]=useState<WorldProps['phase']>(resume?.report ? 'report' : resume?.initialPlay ? 'play' : 'film')
   const [index,setIndex]=useState(resume?.stage ?? 0)
   const [reel,setReel]=useState<'milestone'|'ending'|null>(null)
   const [previousValues]=useState<Values>(()=>Object.fromEntries(chapter.stages.slice(0,index).flatMap(stage=>(
@@ -77,10 +88,10 @@ export default function Campaign({ chapter, onBack, resume }: { chapter: Chapter
 
   const stepFilm=useCallback(()=>{
     clearControls()
-    if(phase==='ending')setReel('ending')
+    if(phase==='ending'&&!resume?.deferEndingPhotos)setReel('ending')
     setPhase(phase==='ending'?'report':'play')
     if(phase!=='ending')sound('radio',.48)
-  },[phase,clearControls,sound])
+  },[phase,clearControls,sound,resume?.deferEndingPhotos])
 
   useLayoutEffect(()=>{
     if(!reel&&(phase==='report'||phase==='fail'))heading.current?.focus({preventScroll:true})
@@ -248,7 +259,7 @@ export default function Campaign({ chapter, onBack, resume }: { chapter: Chapter
       input.current.lookY+=event.clientY-drag.current.y
       drag.current={id:event.pointerId,x:event.clientX,y:event.clientY}
     }} onLostPointerCapture={()=>{drag.current=null}}>
-      <CampaignScene chapter={chapter} stage={stage} index={index} phase={phase} run={run} reduced={reduced}
+      <CampaignScene chapter={chapter} stage={stage} index={index} phase={phase} run={run} reduced={reduced} quality={resume?.quality}
         field={field} fixture={fixture} synced={!paused&&!unavailable} onReady={()=>setReady(true)} onFailed={()=>setUnavailable(true)} onFix={onFix}
         onUse={operate} onTime={onTime}/>
     </div>
@@ -317,14 +328,14 @@ export default function Campaign({ chapter, onBack, resume }: { chapter: Chapter
 
     {!reel&&!unavailable&&(phase==='report'||phase==='fail')&&<section className="campaign-report">
       <small>{chapter.mission}</small>
-      <h1 ref={heading} tabIndex={-1}>{phase==='fail'?'Simulation ended':resume?'Earth orbit checkout complete':'Chapter complete'}</h1>
+      <h1 ref={heading} tabIndex={-1}>{phase==='fail'?'Simulation ended':resume?.reportTitle ?? (resume?'Earth orbit checkout complete':'Chapter complete')}</h1>
       <p>{phase==='fail'?run.failure:chapter.account}</p>
       <details><summary>Historical record</summary><p>{chapter.scale} Dialogue is written for the reenactment.</p>
         <ul className="campaign-roster">{chapter.roster.map(member=><li key={member.name}><strong>{member.name}</strong> <span>{member.role}</span></li>)}</ul>
         {chapter.source.map(link=><a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}
       </details>
-      <div className="campaign-report-actions">{phase==='report'&&<button className="campaign-chip" onClick={()=>setReel('ending')}>Replay photographs</button>}<button className="campaign-primary" onClick={phase==='fail'?restart:onBack}>
-        {phase==='fail'?'Retry this part':resume?'Back to timeline':'Back to Past Events'} {phase==='fail'?<ArrowRight size={17}/>:<Check size={17}/>}
+      <div className="campaign-report-actions">{phase==='report'&&!resume?.deferEndingPhotos&&<button className="campaign-chip" onClick={()=>setReel('ending')}>Replay photographs</button>}<button className="campaign-primary" onClick={phase==='fail'?restart:resume?.onComplete ?? onBack}>
+        {phase==='fail'?'Retry this part':resume?.completeLabel ?? (resume?'Back to timeline':'Back to Past Events')} {phase==='fail'||resume?.onComplete?<ArrowRight size={17}/>:<Check size={17}/>}
       </button></div>
     </section>}
     {reel&&<ArchiveReel id={chapter.id} mode={reel} onClose={()=>setReel(null)}/>}
