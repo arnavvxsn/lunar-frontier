@@ -7,7 +7,7 @@ export const campaignCatalog: {
   id: EventId; title: string; mission: string; date: string; color: string; actor: string; preview: string; source: string; photoSource: string
 }[] = [
   { id:'eagle', title:'The 1202 Alarm', mission:'Apollo 11', date:'July 1969', color:'#d8bea2', actor:'Neil Armstrong',
-    preview:'Check in with Buzz Aldrin, listen to Houston’s call on the computer alarm, and fly Eagle past the boulder field into Tranquility Base.',
+    preview:'Check in with Buzz Aldrin, listen to Houston’s call on the computer alarm, and fly Eagle past the boulder field into Tranquility Base, then take the first steps and collect the emergency sample.',
     source:apolloSource, photoSource:'https://nssdc.gsfc.nasa.gov/imgcat/html/object_page/a11_h_40_5868.html' },
   { id:'lightning', title:'Lightning at Launch', mission:'Apollo 12', date:'November 1969', color:'#82bedf', actor:'Alan Bean',
     preview:'Ride Saturn V through two lightning strikes. Restore telemetry and bring the fuel cells back while the rocket keeps climbing.',

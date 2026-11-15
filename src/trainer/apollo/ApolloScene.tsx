@@ -13,8 +13,11 @@ import { AttitudeDirector, ConsoleFrame, DskyConsole, HandController, LandingTap
 import { antaresDimensions } from '../campaign/antares/layout'
 import { apolloGround, landingZone, stepFlight, westCrater } from './flight'
 import type { Descent, Inputs } from './flight'
+import ApolloEva from './ApolloEva'
+import { atEagle, eagleHeading, ladderPadZ, sampleSeconds, stepSeconds } from './surface'
+import type { EvaBeat, SamplePatch } from './surface'
 
-export type ApolloStage = 'separation' | 'check' | 'approach' | 'alarm' | 'manual' | 'touchdown' | 'surface' | 'loss'
+export type ApolloStage = 'separation' | 'check' | 'approach' | 'alarm' | 'manual' | 'touchdown' | 'eva' | 'surface' | 'loss'
 
 function LandingSite() {
   const rocks = useRef<InstancedMesh>(null)
@@ -173,18 +176,21 @@ function SurfaceCrew({ y, x, z, reduced }: { y: number; x: number; z: number; re
   </group>
 }
 
-function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot, onCrewCheck, onAlarmRead, crewReady }: {
+function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot, onCrewCheck, onAlarmRead, crewReady, eva, onSurfaceStep, onSampleChoice }: {
   stage: ApolloStage; flight: MutableRefObject<Descent>; controls: MutableRefObject<Inputs>; view: MutableRefObject<{yaw:number;pitch:number}>; paused: boolean; reduced: boolean; onSnapshot: (flight: Descent) => void
   onCrewCheck:()=>void; onAlarmRead?:()=>void; crewReady:boolean
+  eva: EvaBeat; onSurfaceStep: () => void; onSampleChoice: (patch: SamplePatch) => void
 }) {
   const eagle = useRef<Group>(null)
   const command = useRef<Group>(null)
   const elapsed = useRef(0)
+  const evaClock = useRef(0)
   const sent = useRef(0)
   const eye = useMemo(() => new Vector3(), [])
   const target = useMemo(() => new Vector3(), [])
   const offset = useMemo(() => new Vector3(), [])
-  useFrame(({ camera, invalidate }, delta) => {
+  useLayoutEffect(() => { evaClock.current = 0 }, [eva])
+  useFrame(({ camera, invalidate, size }, delta) => {
     const run = flight.current
     const dt = Math.min(.085, delta)
     if (stage === 'manual' && !paused) {
@@ -209,7 +215,7 @@ function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot
         eagle.current.rotation.set(.08, -.49 + .26*descent, -.09*descent)
       } else {
         eagle.current.position.set(run.x,apolloGround(run.x,run.z),run.z)
-        eagle.current.rotation.set(0,-.47,stage === 'loss' && run.result === 'crashed' ? .34 : 0)
+        eagle.current.rotation.set(0,eagleHeading,stage === 'loss' && run.result === 'crashed' ? .34 : 0)
       }
     }
     if (interior) {
@@ -218,6 +224,28 @@ function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot
       camera.position.set(run.x+pilotX, run.height+antaresDimensions.floor+eyeHeight, run.z+(stage==='check'?.87:stage==='alarm'?.65:.18))
       camera.rotation.set((stage==='check'?-.07:stage==='alarm'?-.14:-.183) + MathUtils.clamp(run.vertical*.018,-.08,.034)+(stage==='manual'?view.current.pitch:0),
         stage==='check'?-1.02:MathUtils.clamp(-run.vx*.018,-.09,.09)+(stage==='manual'?view.current.yaw:0),reduced?0:MathUtils.clamp(run.vx*-.018,-.09,.09),'YXZ')
+    } else if (stage === 'eva') {
+      evaClock.current += dt
+      const height = apolloGround(run.x, run.z)
+      const portrait = size.height > size.width
+      const progress = reduced ? 1 : MathUtils.smootherstep(evaClock.current,0,eva==='step'?stepSeconds:sampleSeconds)
+      if (eva === 'footpad') {
+        eye.set(2.55 - progress*.24,.95 + progress*.13,ladderPadZ + (portrait ? 3.35 : 2.88))
+        target.set(.02,.85,ladderPadZ-.16)
+      } else if (eva === 'step') {
+        eye.set(2.31 - progress*.22,1.08 + progress*.26,ladderPadZ + (portrait ? 3.35 : 2.88) + progress*.38)
+        target.set(.02 + progress*.1,.85 - progress*.19,ladderPadZ-.16 + progress*.75)
+      } else if (eva === 'survey') {
+        eye.set(-.22,2.55,ladderPadZ + (portrait ? 8.56 : 6.20) - progress*.16)
+        target.set(-.22,.48,ladderPadZ+1.91)
+      } else {
+        eye.set(2.45 - progress*.33,1.54 - progress*.36,ladderPadZ + (portrait ? 5.20 : 4.92))
+        target.set(.63,.76 - progress*.11,ladderPadZ+1.98)
+      }
+      const [eyeX,eyeZ]=atEagle(run.x,run.z,eye.x,eye.z)
+      const [viewX,viewZ]=atEagle(run.x,run.z,target.x,target.z)
+      camera.position.set(eyeX,height+eye.y,eyeZ)
+      camera.lookAt(viewX,height+target.y,viewZ)
     } else {
       const progress = MathUtils.smootherstep(clock,0,6.2)
       const angle = (stage === 'surface' ? 1.1 : .61) + progress*(stage === 'separation' ? .66 : 1.1)
@@ -230,11 +258,13 @@ function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot
       camera.lookAt(target)
     }
     if(camera instanceof PerspectiveCamera){
-      const fov=stage==='check'?68:stage==='manual'?63:57
+      const fov=stage==='check'?68:stage==='manual'?63:stage==='eva'?size.height>size.width?63:52:57
       if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     }
     elapsed.current += dt
-    if (stage === 'manual' ? !paused : elapsed.current < (reduced ? .8 : 7.1)) invalidate()
+    if (stage === 'manual' ? !paused : stage === 'eva'
+      ? evaClock.current < (reduced ? .12 : Math.max(stepSeconds, sampleSeconds) + .15)
+      : elapsed.current < (reduced ? .8 : 7.1)) invalidate()
   })
   const interior=stage==='manual'||stage==='alarm'||stage==='check'
   return <>
@@ -242,6 +272,7 @@ function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot
       <EagleCockpit stage={stage} onCrewCheck={onCrewCheck} onAlarmRead={onAlarmRead} crewReady={crewReady} reduced={reduced} flight={flight} controls={controls}/>
     </group>}/></group>
     {stage === 'separation' && <group ref={command}><Columbia/></group>}
+    {stage === 'eva' && <ApolloEva x={flight.current.x} z={flight.current.z} beat={eva} reduced={reduced} onStep={onSurfaceStep} onChoose={onSampleChoice}/>}
     {stage === 'surface' && <SurfaceCrew x={flight.current.x + 3.55} y={apolloGround(flight.current.x + 3.55,flight.current.z + .95)} z={flight.current.z + .95} reduced={reduced}/>}
   </>
 }

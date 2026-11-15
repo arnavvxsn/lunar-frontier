@@ -1,6 +1,6 @@
-# Lunar Frontier
+# SolarEpoche
 
-Lunar Frontier is a browser game for ages 7–12 built for the [2026 NASA Space Apps Junior Astronaut Mission Trainer challenge](https://www.spaceappschallenge.org/2026/challenges/junior-astronaut-mission-trainer/). Replay eight chapters of the Apollo program or spend three days running a future Moon base and exploring nearby field sites.
+SolarEpoche is a browser game for ages 7–12 built for the [2026 NASA Space Apps Junior Astronaut Mission Trainer challenge](https://www.spaceappschallenge.org/2026/challenges/junior-astronaut-mission-trainer/). Replay eight chapters of the Apollo program or spend three days running a future Moon base and exploring nearby field sites. A separate Mars free-play mode explores Jezero Crater.
 
 ## Run locally
 
@@ -15,12 +15,12 @@ Open the local address printed by Vite. Use `npm run build` for a static build. 
 
 ## Apollo 11
 
-Choose **Play → Past Events → The 1202 Alarm**. See Eagle undock from Columbia, check in with Buzz Aldrin, watch the approach and guidance alarm, and steer the final descent as Neil Armstrong. After landing, continue to the surface epilogue. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
+Choose **Play → Past Events → The 1202 Alarm**. See Eagle undock from Columbia, check in with Buzz Aldrin, watch the approach and guidance alarm, and steer the final descent as Neil Armstrong. After landing, step off Eagle’s footpad and collect a contingency sample before the NASA photo epilogue. Use **WASD** or the **arrow keys** to steer, **Space** to slow the fall or gain altitude, and **Shift** for a quicker descent. Match the green landing area on the radar and settle at low speed. Touch controls and a radar-only fallback are also available. **Pause** freezes the descent. The terrain, flight controls, and alternate outcomes are a playable reconstruction. [NASA Lunar Surface Journal](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.landing.html)
 
 ## Play modes
 
 - **Past Events** follows Apollo 11, 12, 13, 14, 15 and 16 across eight chapters. Meet the crew, work at the controls, hike at Fra Mauro or drive at Hadley, and see the outcome in-engine.
-- **Future Base** gives you three quick crew checks and one field mission per day. Recover a drill core, sort water ice, and find a missing flight recorder. You can ride with the crew or drive the rover yourself. Follow the amber trail and use the onsite terminal.
+- **Future Base → Shackleton Outpost** gives you three quick crew checks and one field mission per day. Recover a drill core, sort water ice, and find a missing flight recorder. You can ride with the crew or drive the rover yourself. Follow the amber trail and use the onsite terminal.
 
 Press **T** to raise the left-handheld tablet. Press **V** to switch between the astronaut’s view and an exterior overview of Shackleton. Inside a cabin, the always-available **Exit** button returns you to the surface. Near the door, **E** does the same.
 
@@ -56,7 +56,7 @@ Each report explains what happened historically and links mission documents. Cab
 
 ## Demo for judging
 
-For the shortest demo, choose **Future Base**, make the three crew checks, and select **Ride with the crew**. Follow the amber marks at the drill and secure the core.
+For the shortest demo, choose **Future Base → Shackleton Outpost**, make the three crew checks, and select **Ride with the crew**. Follow the amber marks at the drill and secure the core.
 
 For a historical demo, pick **Lightning at Launch**, check with Conrad and Gordon, and recover the capsule’s telemetry and power after two lightning strikes.
 
@@ -71,3 +71,9 @@ For a historical demo, pick **Lightning at Launch**, check with Conrad and Gordo
 | Communication | The radio models about 1.28 seconds each way. Asking for a smaller upload adds a round trip and costs extra oxygen in the simulation. | [NASA’s communication-latency paper](https://ntrs.nasa.gov/api/citations/20240007214/downloads/NDE%20Needs%20to%20Enable%20Deep%20Space%20Exploration.pdf) |
 
 The original First Light and Early Warning training scenarios use archived GOES proton observations from May 10, 2024 at 14:05 UTC and May 13, 2024 at 14:00 UTC. NASA CCMC reports those times for when proton flux above 10 MeV crossed 10 proton flux units. The cockpit’s backup power contributes six simulated power points during the solar alert. The outpost artwork is a generated concept illustration. The interactive 3D scene is a fictional model of the same base. [NASA CCMC GOES observation analysis](https://ccmc.gsfc.nasa.gov/publicData/workshops/2024/presentations/20240606_Thursday_AM/10_Whitman_SPHINX_SEPVAL_Thurs20240606.pdf), [NASA DONKI weekly report](https://kauai.ccmc.gsfc.nasa.gov/DONKI/view/Alert/30944/1).
+
+## Mars free play
+
+Open **Play → Future Base → Ares Station**. The first visit begins with a short arrival sequence. Use **WASD** or arrows to move, **Space** to hop, **E** to use a nearby station, **L** to lock the mouse, and **T** for the expedition tablet. The tablet pins the three Life Search expeditions. Scan Cheyava Falls at Bright Angel, compare the geology at Neretva Channel, and drill and seal a training core at Sapphire Ridge. Pin all three observations in the Science Log before transmitting a conclusion to Earth. The two upkeep tasks are also available at their machines. The walk-in habitat refills suit air and lets you start the next sol whenever you like. Progress saves locally in the browser.
+
+Ares Station is a fictional training site. Its scale and systems are based on NASA’s Mars Dune Alpha analog, Perseverance’s MOXIE experiment, and NASA’s human Mars architecture. See [the Mars research and design notes](docs/mars-free-play.md) and [the Life Search sources](docs/mars-life-search.md).

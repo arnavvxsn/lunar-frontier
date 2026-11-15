@@ -59,3 +59,9 @@
 .apollo-radio p { margin:1px 0 0; }
 @media (pointer:coarse), (max-width:760px) { .apollo-radio { bottom:126px; left:12px; max-width:54%; } }
 @media(pointer:coarse) { .apollo-flight-actions .apollo-mouse-lock { display:none; } }
+
+.apollo-caption.apollo-eva { padding-top:clamp(24px,5vh,50px); }
+.apollo-eva h1 { font-size:clamp(34px,5.2vw,67px); }
+.apollo-eva .apollo-caption-actions { margin-top:12px; }
+.apollo-caption.apollo-eva .apollo-sample-hint { color:#f1cf9e; font-size:13px; margin-top:5px; }
+@media(max-height:540px) { .apollo-caption.apollo-eva { padding-block:19px 12px; } .apollo-eva h1 { font-size:34px; } }

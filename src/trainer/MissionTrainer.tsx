@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import {
   ArrowRight, ArrowUpRight, BatteryCharging, BookOpen, Check, CircleHelp,
   Clock3, FlaskConical, Moon, Orbit, Radio, Shield, Sprout,
@@ -44,6 +44,8 @@ import { useMissionAudio } from './outpost/sound'
 import { archiveRecord, weatherArchive } from './weather/archive'
 import type { SolarRecord } from './weather/archive'
 import { fieldData, tasks } from './tasks/catalog'
+
+const MarsMode = lazy(() => import('./mars/MarsMode'))
 
 const icons: Record<IconId, typeof Moon> = {
   battery: BatteryCharging, wind: Wind, rover: Truck, shield: Shield,
@@ -161,6 +163,8 @@ function MissionTrainer() {
   const [chapter, setChapter] = useState<EventId>('eagle')
   const [episode, setEpisode] = useState<EventId|null>(null)
   const [returnToArchive, setReturnToArchive] = useState(false)
+  const [mars, setMars] = useState(false)
+  const [returnToDestinations, setReturnToDestinations] = useState(false)
   const [future, setFuture] = useState(false)
   const [labStart, setLabStart] = useState(false)
   const [run, setRun] = useState<Mission | null>(null)
@@ -168,10 +172,19 @@ function MissionTrainer() {
     setEpisode(null)
     setReturnToArchive(true)
   }, [])
+  const leaveMars = useCallback(() => {
+    setMars(false)
+    setReturnToArchive(false)
+    setReturnToDestinations(true)
+  }, [])
+  if (mars) return <Suspense fallback={<main className="game-title-screen mars-loading" role="status">Loading Ares Station…</main>}>
+    <MarsMode onBack={leaveMars} />
+  </Suspense>
   if (episode === 'eagle') return <Apollo onBack={leaveEpisode} onContinue={leaveEpisode} />
   if (episode) return <CampaignEntry id={episode} onBack={leaveEpisode} />
-  if (!run) return <TitleScreen returnToArchive={returnToArchive} onImpact={() => {
+  if (!run) return <TitleScreen returnToArchive={returnToArchive} returnToDestinations={returnToDestinations} onMars={() => setMars(true)} onImpact={() => {
     setReturnToArchive(false)
+    setReturnToDestinations(false)
     setFuture(false)
     setLabStart(true)
     setRun(startMission('first-light'))
@@ -181,6 +194,7 @@ function MissionTrainer() {
   }} chapter={chapter} onSelect={setChapter} onStart={() => setEpisode(chapter)} />
   return <Game initialMission={run} future={future} labStart={labStart} onTitle={() => {
     setReturnToArchive(!future && !labStart)
+    setReturnToDestinations(future)
     setLabStart(false)
     setFuture(false)
     setRun(null)
@@ -533,7 +547,7 @@ function Game({ initialMission, onTitle, future, labStart }: { initialMission: M
 
   return <>
     {!arrival && !film && <button type="button" className="skip-link" onClick={() => setTabletOpen(true)}>Open tablet</button>}
-    <main className="game-screen" aria-label="Lunar Frontier">
+    <main className="game-screen" aria-label="SolarEpoche">
           <OutpostViewer key={viewerVersion} mission={futureWorld} arrival={arrival} onArrivalEnd={finishArrival} film={film} deadline={deadline} onFilmEnd={finishFilm} light={displayLight} arrivalTitle={future ? 'Future Base · Day 1' : scenario.title} drop={drop} outcome={reviewing ? latest ?? null : null}
             flight={transmission} viewerRef={viewerRef} incoming={incoming} replay={replay} task={task} taskDone={taskDone} paused={tabletOpen || taskOpen || impactOpen || dayRecap || recap === 'open'}
             audioOn={audioOn} playSound={play} onAudio={() => { if (!audioOn) play('accept', 1, true); setAudioOn(!audioOn) }}

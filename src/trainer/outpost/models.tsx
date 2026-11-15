@@ -419,7 +419,7 @@ export function RadioMast({ powered, motion }: { powered: boolean; motion: Motio
   </>
 }
 
-const suitCloth = '#d5d2c5'
+const suitCloth = '#f3f2ea'
 const suitHarness = '#938f80'
 const connectionMetal = '#888b86'
 const crewSides = [-1, 1] as const
@@ -452,12 +452,12 @@ const calfCloth = [
   [.036,.066,.069,.059,.017],
 ] as const
 
-function SuitCloth({profile,color=suitCloth,ripple=.034,frequency=59}:{
-  profile:readonly ClothSection[];color?:string;ripple?:number;frequency?:number
+function SuitCloth({profile,ripple=.034,frequency=59}:{
+  profile:readonly ClothSection[];ripple?:number;frequency?:number
 }) {
   const geometry=useMemo(()=>clothShape(profile,ripple,frequency),[profile,ripple,frequency])
   return <mesh geometry={geometry} castShadow receiveShadow>
-    <meshStandardMaterial color={color} {...pressureFabric()}/>
+    <meshStandardMaterial color={suitCloth} {...pressureFabric()}/>
   </mesh>
 }
 
@@ -572,13 +572,12 @@ export function Astronaut({
 }) {
   const external=equipment==='eva'
   const casual=equipment==='shirtsleeves'
-  const uniform=casual?'#b7b5a9':suitCloth
   const color=fictionalMarks ? stripes[((index%stripes.length)+stripes.length)%stripes.length] : commander ? '#9d4740' : '#87928b'
   const name=['COMMANDER','ENGINEER','SCIENCE','PILOT'][index%4]
 
   return <>
     <group position={[0,1.19,0]} ref={part=>rig(0,part)}>
-      <SuitCloth profile={torsoCloth} color={uniform}/>
+      <SuitCloth profile={torsoCloth}/>
       {external&&<LifesupportPack index={index} color={color} fictionalMarks={fictionalMarks}/>}
       <Cable points={[[0,-.244,.095],[0,-.200,.139],[0,-.114,.163],[0,-.070,.169]]} radius={.006} color="#a7a193" segments={14}/>
       <Cable points={[[-.159,-.092,.098],[-.101,-.097,.145],[0,-.104,.156],[.102,-.099,.144],[.162,-.099,.097]]} radius={.010} color={suitHarness}/>
@@ -595,16 +594,16 @@ export function Astronaut({
           {at:[side*.134,.179,.161],size:[.018,.010,.008],color:'#dad3ba'}]}/>
       </group>)}
       {fictionalMarks&&<MissionBadge at={[.084,.242,.150]} size={.082}/>}
-      <group position={[0,.489,.012]}><CrewHelmet external={external} index={index} future={fictionalMarks} late={late} rig={rig}/></group>
+      <group position={[0,.489,.012]}><CrewHelmet external={external} future={fictionalMarks} late={late} rig={rig}/></group>
       {crewSides.map((side,limb)=><group key={side} position={[side*.237,.236,.005]} ref={part=>rig(2+limb,part)}>
         <group rotation={[0,0,side*.11]}>
-          <SuitCloth profile={sleeveCloth} color={uniform} ripple={.044}/>
+          <SuitCloth profile={sleeveCloth} ripple={.044}/>
           <Plate at={[side*.079,-.125,.024]} size={[.026,.138,.114]} radius={.012}
             color={fictionalMarks||commander?color:'#c4bba8'} finish="fabric" turn={[.02,side*.05,side*.14]}/>
           {!fictionalMarks&&side===-1&&<SuitFlag/>}
           <Bellows at={[0,-.273,0]} radius={.065} width={.048} segments={3}/>
           <group position={[0,-.300,0]} ref={part=>rig(4+limb,part)}>
-            <SuitCloth profile={forearmCloth} color={uniform} ripple={.045}/>
+            <SuitCloth profile={forearmCloth} ripple={.045}/>
             <Cable points={[[side*.025,-.038,.071],[side*.027,-.092,.077],[side*.025,-.136,.061],[side*.205*.12,-.175,.050]]} radius={.0047} color="#a89f8c"/>
             <Plate at={[side*.008,-.130,.070]} size={[.081,.089,.022]} radius={.014}
               color={limb===0&&external?'#7b8587':'#bbb5a7'} finish="fabric"/>
@@ -617,12 +616,12 @@ export function Astronaut({
     </group>
     {crewSides.map((side,limb)=><group key={side} position={[side*.123,.929,-.012]}
       rotation={seated?[-1.27,0,0]:undefined} ref={part=>rig(6+limb,part)}>
-      <SuitCloth profile={thighCloth} color={uniform}/>
+      <SuitCloth profile={thighCloth}/>
       <Plate at={[side*.083,-.220,.028]} size={[.059,.155,.091]} radius={.020} color="#abaaa1" finish="fabric" turn={[.11,.10,side*.095]}/>
       <Cable points={[[side*.099,-.064,.053],[side*.111,-.139,.051],[side*.101,-.247,.063],[side*.073,-.323,.058]]} radius={.005} color="#a89e8a"/>
       <Bellows at={[0,-.382,.004]} radius={.090} width={.068} color="#aba494" segments={4}/>
       <group position={[0,-.427,.007]} rotation={seated?[1.39,0,0]:undefined} ref={part=>rig(8+limb,part)}>
-        <SuitCloth profile={calfCloth} color={uniform}/>
+        <SuitCloth profile={calfCloth}/>
         <Plate at={[0,-.149,.087]} size={[.107,.182,.041]} radius={.026} color="#b9b9af" finish="fabric" turn={[-.05,0,0]}/>
         {commander&&<Plate at={[side*.070,-.233,.039]} size={[.025,.146,.090]} color={color} finish="fabric" radius={.010}/>}
         <Bellows at={[0,-.322,0]} radius={.085} width={.066} color="#96978d" segments={4}/>

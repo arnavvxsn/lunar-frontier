@@ -80,3 +80,11 @@
   .apollo-archive .lunar-selection { grid-row: 1; }
   .apollo-archive .mission-tile.archive svg { display: none; }
 }
+.lunar-home .solarepoche-title { font-size:clamp(63px,13.5vw,206px); line-height:.88; overflow-wrap:normal; }
+.destination-moon { background:linear-gradient(155deg,#172a339d,#162c3bf7 84%),url('/mission/shackleton-outpost.jpg') 50% 45%/cover; }
+.destination-mars { background:linear-gradient(160deg,#3e241c64,#34201ce8 64%,#281a17),url('/mission/mars/jezero-delta.jpg') 50% 65%/cover,#653e2a; border-color:#b28a73; }
+.destination-mars .mode-icon { color:#ffe0b1; border-color:#b88a72; background:#653c2894; }
+.destination-mars:hover,.destination-mars:focus-visible { border-color:#ffe0b0; }
+.destination-mars .mode-action { color:#ffd5a6; }
+.mode-tile-copy > small { font-size:12px; color:#e2cec1; }
+.mars-loading { display:grid; place-content:center; background:#2a1d18; color:#ffe6cd; }

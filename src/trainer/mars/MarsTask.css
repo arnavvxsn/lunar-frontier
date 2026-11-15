@@ -1,0 +1,366 @@
+.mars-task {
+  --mars-console: #161b1c;
+  --mars-panel: #202728;
+  --mars-edge: #475356;
+  --mars-text: #f2eee8;
+  --mars-mute: #bfc5c1;
+  --mars-accent: #f7ba93;
+  --mars-ok: #a6d3ae;
+  box-sizing: border-box;
+  color: var(--mars-text);
+  background: var(--mars-console);
+  border: 1px solid #87918d;
+  border-top: 3px solid var(--mars-accent);
+  border-radius: 8px;
+  padding: 0;
+  position: fixed;
+  inset: auto clamp(14px, 4vw, 52px) clamp(14px, 4vh, 40px) auto;
+  margin: 0;
+  width: min(454px, calc(100vw - 28px));
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  box-shadow: 0 15px 55px #0a0d0c9c;
+  overflow: auto;
+  overscroll-behavior: contain;
+  color-scheme: dark;
+}
+
+.mars-task::backdrop { background: #0308075c; }
+.mars-task[open] { animation: mars-task-open .2s ease-out both; }
+@keyframes mars-task-open {
+  from { opacity: 0; transform: translateY(9px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.mars-task button {
+  font: inherit;
+  cursor: pointer;
+  color: var(--mars-text);
+}
+
+.mars-task button:disabled { cursor: default; }
+.mars-task :focus-visible { outline: 2px solid #ffd4ba; outline-offset: 3px; }
+.mars-task h2:focus { outline: none; }
+
+.mars-task-head {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 11px;
+  align-items: center;
+  padding: 14px 16px;
+  background: #242b2a;
+  border-bottom: 1px solid var(--mars-edge);
+}
+
+.mars-task-head > svg { color: var(--mars-accent); }
+.mars-task-head span {
+  display: block;
+  font-size: 11px;
+  letter-spacing: .045em;
+  font-weight: 700;
+  color: var(--mars-accent);
+}
+
+.mars-task-head h2 {
+  font-size: clamp(18px, 3vw, 25px);
+  line-height: 1.12;
+  letter-spacing: -.023em;
+  margin: 4px 0 0;
+}
+
+.mars-task-exit {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #687774;
+  background: #343c3d;
+  border-radius: 4px;
+}
+
+.mars-task-exit:hover { background: #434f4f; }
+.mars-task-body { display: grid; gap: 11px; padding: 13px 16px 16px; }
+
+.mars-task-instruction {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 0;
+  color: var(--mars-mute);
+}
+
+.mars-task .mars-task-commit {
+  min-height: 43px;
+  padding: 9px 11px;
+  border: 1px solid #e8a780;
+  border-radius: 4px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--mars-accent);
+  color: #25160f;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.mars-task-commit:enabled:hover { background: #ffd1b3; }
+.mars-task .mars-task-commit:disabled {
+  background: #2e3533;
+  color: #a9aea7;
+  border-color: #505b58;
+}
+
+.mars-task-fact {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--mars-mute);
+  border-top: 1px solid var(--mars-edge);
+  padding-top: 9px;
+}
+
+.mars-task-fact summary { cursor: pointer; font-weight: 650; color: var(--mars-text); }
+.mars-task-fact p { margin: 7px 0 5px; }
+.mars-task-fact a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffd1b3;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mars-task-solar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 7px;
+  background: repeating-linear-gradient(90deg, #4d5454, #4d5454 2px, #383e3e 2px, #383e3e 5px);
+  border: 1px solid #828987;
+  border-radius: 4px;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 1px 3px #17191a inset;
+}
+
+.mars-task-solar button {
+  display: grid;
+  align-items: end;
+  justify-items: start;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 46px;
+  padding: 6px;
+  aspect-ratio: 2.15;
+  border: 1px solid #8195a7;
+  border-radius: 2px;
+  background:
+    repeating-linear-gradient(90deg, #8a9db155 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(0deg, #5b739362 0 1px, transparent 1px 24%),
+    linear-gradient(135deg, #272b58, #141e30 54%, #243758);
+  cursor: crosshair;
+}
+
+.mars-task-solar button:hover { border-color: #f9e0ca; }
+.mars-task-solar button > span {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse at 73% 12%, #df9e65 0, transparent 64%),
+    radial-gradient(ellipse at 28% 72%, #d8a57c 0, transparent 61%),
+    repeating-conic-gradient(#733d21 0 9%, #bb784f 9% 22%, #ad704e 22% 39%, #d89a6b 39% 42%) 0 0 / 4px 5px,
+    #c8895d;
+  opacity: .98;
+  transition: opacity .23s ease-out, transform .23s ease-out;
+  pointer-events: none;
+}
+
+.mars-task-solar button[data-clean="true"] > span { opacity: 0; transform: translateX(15%); }
+.mars-task-solar button > small {
+  border-radius: 2px;
+  background: #171d22df;
+  padding: 1px 3px;
+  font: 650 10px/1.2 ui-monospace, monospace;
+  color: #f5dcc9;
+}
+
+.mars-task-solar button > svg { position: absolute; top: 5px; right: 5px; color: var(--mars-ok); }
+
+.mars-task-level {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--mars-mute);
+}
+
+.mars-task-level p { margin: 0; }
+.mars-task-level strong { color: var(--mars-text); }
+.mars-task-level meter { width: 100%; min-width: 0; accent-color: var(--mars-ok); height: 10px; }
+.mars-task-level meter::-webkit-meter-bar { background: #292e2c; border: 1px solid #555f5a; border-radius: 3px; }
+.mars-task-level meter::-webkit-meter-optimum-value { background: #a6d3ae; }
+.mars-task-level meter::-moz-meter-bar { background: #a6d3ae; }
+
+.mars-task-flow {
+  display: grid;
+  grid-template-columns: auto minmax(7px, 1fr) auto minmax(7px, 1fr) auto;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--mars-edge);
+  border-radius: 4px;
+  background: #1a2122;
+  padding: 10px 8px;
+  font-size: 11px;
+  color: var(--mars-mute);
+}
+
+.mars-task-flow span { padding: 4px 6px; background: #303735; border: 1px solid #66726d; border-radius: 3px; white-space: nowrap; }
+.mars-task-flow i { height: 5px; background: #343f3c; }
+.mars-task-flow[data-stable="true"] span { color: #d5edcc; border-color: #89b897; }
+
+.mars-task-flow[data-stable="true"] i {
+  background: repeating-linear-gradient(90deg, #a0c9a9 0 6px, #45675a 6px 12px);
+  animation: mars-task-air .6s linear infinite;
+}
+
+@keyframes mars-task-air { to { background-position: 12px 0; } }
+.mars-task-gauges { display: grid; gap: 8px; }
+.mars-task-gauge { padding: 8px 9px; background: var(--mars-panel); border: 1px solid var(--mars-edge); border-radius: 4px; }
+
+.mars-task-gauge label,
+.mars-task-gauge p { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 5px; }
+
+.mars-task-gauge label > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.mars-task-gauge label > span svg { color: #ddaa8b; }
+.mars-task-gauge label strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mars-task-gauge p { color: var(--mars-mute); font-size: 11px; }
+.mars-task-gauge p strong { color: #edbd9f; }
+.mars-task-gauge[data-safe="true"] p strong { color: var(--mars-ok); }
+
+.mars-task-gauge input {
+  appearance: none;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 30px;
+  border: 0;
+  margin: 2px 0;
+  background-size: 100% 8px;
+  background-position: center;
+  background-repeat: no-repeat;
+  cursor: ew-resize;
+}
+
+.mars-task-gauge input::-webkit-slider-thumb {
+  appearance: none;
+  width: 21px;
+  height: 21px;
+  border: 2px solid #1e2825;
+  border-radius: 50%;
+  background: #f9d5bd;
+}
+
+.mars-task-gauge input::-moz-range-thumb {
+  width: 17px;
+  height: 17px;
+  border: 2px solid #1e2825;
+  border-radius: 50%;
+  background: #f9d5bd;
+}
+
+.mars-task-cores {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.mars-task-cores button {
+  display: grid;
+  place-items: center;
+  gap: 2px;
+  padding: 6px 3px;
+  min-height: 80px;
+  background: #202829;
+  border: 1px solid var(--mars-edge);
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.mars-task-cores button:hover,
+.mars-task-cores button[aria-pressed="true"] { background: #35332e; border-color: #dca67f; }
+.mars-task-cores button small { color: var(--mars-mute); font-size: 10px; }
+
+.mars-task-core {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: min(82%, 64px);
+  aspect-ratio: 1;
+  background: #101617;
+  border: 1px solid #677471;
+  overflow: hidden;
+}
+
+.mars-task-core i {
+  display: block;
+  width: 85%;
+  aspect-ratio: 1;
+  clip-path: polygon(51% 2%, 87% 13%, 100% 42%, 91% 78%, 67% 98%, 28% 89%, 8% 65%, 4% 27%);
+  background: repeating-linear-gradient(164deg, #b69272, #b69272 2px, #74604d 2px, #8d6b52 3px, #c99a6f 4.5px);
+}
+
+.mars-task-core[data-texture="1"] i {
+  background:
+    radial-gradient(ellipse 7px 8px at 9% 68%, #bba79a 68%, transparent 81%),
+    radial-gradient(ellipse 8px 6px at 24% 33%, #a99985 68%, transparent 81%),
+    radial-gradient(ellipse 5px 7px at 44% 16%, #d9b38d 64%, transparent 83%),
+    radial-gradient(ellipse 8px 7px at 54% 58%, #bfa58e 68%, transparent 83%),
+    radial-gradient(ellipse 10px 6px at 75% 30%, #757c73 68%, transparent 83%),
+    radial-gradient(ellipse 5px 6px at 84% 72%, #7d806f 68%, transparent 84%),
+    radial-gradient(ellipse 8px 5px at 40% 87%, #b68768 68%, transparent 83%),
+    repeating-linear-gradient(100deg, #825c48, #84654d 3px, #91654f 4px);
+}
+
+.mars-task-core[data-texture="2"] i {
+  background:
+    repeating-linear-gradient(69deg, transparent 0 6px, #352e28 6px 9px, transparent 9px 14px),
+    repeating-conic-gradient(from 120deg, #6d6b57 0% 9%, #84937c 9% 21%, #4b4838 21% 46%) 0 0 / 13px 11px;
+}
+
+.mars-task-reading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 7px;
+  min-height: 48px;
+  padding: 8px;
+  background: #202829;
+  border: 1px solid var(--mars-edge);
+  border-radius: 4px;
+  color: var(--mars-mute);
+  font-size: 12px;
+}
+
+.mars-task-reading svg { color: var(--mars-accent); margin-top: 2px; }
+.mars-task-reading strong { color: var(--mars-text); }
+.mars-task-reading p { margin: 0; }
+.mars-task-feedback { color: #ffcfac; font-size: 12px; margin: 0; }
+
+@media (max-width: 600px) {
+  .mars-task { inset: auto 10px 10px; width: auto; max-height: calc(100dvh - 20px); }
+  .mars-task-head, .mars-task-body { padding-inline: 11px; }
+  .mars-task-solar button { aspect-ratio: 2.4; }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .mars-task { inset: 8px 8px 8px auto; width: min(415px, 58vw); max-height: calc(100dvh - 16px); }
+  .mars-task-head { padding-block: 8px; }
+  .mars-task-body { gap: 8px; }
+  .mars-task-solar button { aspect-ratio: 2.6; min-height: 42px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mars-task[open], .mars-task-flow[data-stable="true"] i { animation: none; }
+  .mars-task-solar button > span { transition: none; }
+}
