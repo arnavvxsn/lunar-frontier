@@ -3,7 +3,7 @@ import type { MutableRefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
 import { Color, MathUtils, Object3D, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
-import type { Group, InstancedMesh } from 'three'
+import type { BufferAttribute, Group, InstancedMesh, PointsMaterial } from 'three'
 import { Astronaut, Block, Decal, Plate, Tube } from '../outpost/models'
 import { Cable, Fittings } from '../outpost/hardware'
 import { poseCrew, startWalk, walkTo } from '../outpost/crewMotion'
@@ -16,6 +16,9 @@ import type { Descent, Inputs } from './flight'
 import ApolloEva from './ApolloEva'
 import { atEagle, eagleHeading, ladderPadZ, sampleSeconds, stepSeconds } from './surface'
 import type { EvaBeat, SamplePatch } from './surface'
+import { createEvaSite } from './story/evaSite'
+import { StoryLunarTerrain } from './story/StoryLunarTerrain'
+import type { GraphicsQuality, LandingSite as TouchdownCoordinates } from './story/progress'
 
 export type ApolloStage = 'separation' | 'check' | 'approach' | 'alarm' | 'manual' | 'touchdown' | 'eva' | 'surface' | 'loss'
 
@@ -277,14 +280,50 @@ function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot
   </>
 }
 
-export default function ApolloScene(props: Parameters<typeof FlightView>[0]) {
-  return <Canvas dpr={[1, 1.6]} shadows frameloop="demand" camera={{ fov: 57, near: .07, far: 310 }} gl={{ powerPreference: 'high-performance' }}>
-    <color attach="background" args={['#02050b']} />
-    <hemisphereLight args={['#bbcadf', '#73675a', 1.12]} />
-    <directionalLight position={[38, 28, -52]} intensity={2.7} color="#ffe7bf" castShadow shadow-mapSize={[1024, 1024]}
-      shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={31} shadow-camera-bottom={-31} shadow-normalBias={.045} />
-    <Stars radius={165} depth={15} count={750} factor={2.2} fade speed={0} />
-    <LandingSite />
+function TouchdownDust({ site }: { site: ReturnType<typeof createEvaSite> }) {
+  const position = useRef<BufferAttribute>(null)
+  const material = useRef<PointsMaterial>(null)
+  const time = useRef(0)
+  const particles = useMemo(() => {
+    const sample = random(1012)
+    return Array.from({ length: 82 }, () => ({ angle: sample() * Math.PI * 2, speed: 1.5 + sample() * 4.2, lift: .2 + sample() * .6 }))
+  }, [])
+  const buffer = useMemo(() => new Float32Array(particles.length * 3), [particles])
+  useFrame((_, dt) => {
+    if (!position.current || !material.current || time.current >= 1.7) return
+    const elapsed = time.current = Math.min(1.7, time.current + dt)
+    for (const [index, particle] of particles.entries()) {
+      const radius = .5 + particle.speed * elapsed
+      const x = site.landing.x + Math.sin(particle.angle) * radius
+      const z = site.landing.z + Math.cos(particle.angle) * radius
+      position.current.setXYZ(index, x, site.ground(x, z) + .06 + Math.max(0, particle.lift * elapsed - .8 * elapsed ** 2), z)
+    }
+    position.current.needsUpdate = true
+    material.current.opacity = .6 * (1 - elapsed / 1.7) ** 2
+  })
+  return <points frustumCulled={false}>
+    <bufferGeometry><bufferAttribute ref={position} attach="attributes-position" args={[buffer, 3]}/></bufferGeometry>
+    <pointsMaterial ref={material} color="#b5a68e" size={.11} transparent opacity={0} depthWrite={false}/>
+  </points>
+}
+
+export default function ApolloScene({ storyQuality, storyTouchdown, ...props }: Parameters<typeof FlightView>[0] & {
+  storyQuality?: GraphicsQuality; storyTouchdown?: TouchdownCoordinates
+}) {
+  const site = useMemo(() => storyTouchdown && createEvaSite(storyTouchdown), [storyTouchdown])
+  const dpr = storyQuality === 'low' ? 1 : storyQuality === 'medium' ? 1.35 : 1.6
+  return <Canvas dpr={[1, dpr]} shadows={storyQuality !== 'low'} frameloop="demand" camera={{ fov: 57, near: .07, far: 340 }} gl={{ powerPreference: 'high-performance' }}>
+    {site && storyQuality ? <>
+      <StoryLunarTerrain site={site} quality={storyQuality}/>
+      {!props.reduced && storyQuality !== 'low' && <TouchdownDust site={site}/>}
+    </> : <>
+      <color attach="background" args={['#02050b']} />
+      <hemisphereLight args={['#bbcadf', '#73675a', 1.12]} />
+      <directionalLight position={[38, 28, -52]} intensity={2.7} color="#ffe7bf" castShadow shadow-mapSize={[1024, 1024]}
+        shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={31} shadow-camera-bottom={-31} shadow-normalBias={.045} />
+      <Stars radius={165} depth={15} count={750} factor={2.2} fade speed={0} />
+      <LandingSite />
+    </>}
     <FlightView key={props.stage} {...props} />
   </Canvas>
 }

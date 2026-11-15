@@ -20,11 +20,16 @@ const moves = new Set<string>([...movement,'KeyA','KeyW','KeyS','KeyD','ShiftLef
 const directionNames = ['Move left','Move forward','Move back','Move right']
 const arrows = [ArrowLeft,ArrowUp,ArrowDown,ArrowRight]
 
-export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack: () => void }) {
-  const [phase,setPhase]=useState<WorldProps['phase']>('film')
-  const [index,setIndex]=useState(0)
+export type CampaignResume = { stage: number; report: boolean; onCheckpoint: (stage: number, report: boolean) => void }
+
+export default function Campaign({ chapter, onBack, resume }: { chapter: Chapter; onBack: () => void; resume?: CampaignResume }) {
+  const [phase,setPhase]=useState<WorldProps['phase']>(resume?.report ? 'report' : 'film')
+  const [index,setIndex]=useState(resume?.stage ?? 0)
   const [reel,setReel]=useState<'milestone'|'ending'|null>(null)
-  const [run,setRun]=useState(()=>beginStage(chapter.stages[0],{}))
+  const [previousValues]=useState<Values>(()=>Object.fromEntries(chapter.stages.slice(0,index).flatMap(stage=>(
+    stage.fixtures.filter(fixture=>!fixture.wrong).map(fixture=>[fixture.id,fixture.goal??1])
+  ))))
+  const [run,setRun]=useState(()=>beginStage(chapter.stages[index],previousValues))
   const [fixture,setFixture]=useState<Fixture|null>(null)
   const [ready,setReady]=useState(false)
   const [unavailable,setUnavailable]=useState(false)
@@ -36,7 +41,7 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
   const stageRef=useRef<HTMLDivElement>(null)
   const drag=useRef<{ id:number; x:number; y:number }>(null)
   const pressed=useRef<string|null>(null)
-  const backup=useRef<Values>({})
+  const backup=useRef<Values>(previousValues)
   const lastSound=useRef(0)
   const input=useRef<Input>({buttons:new Set(),lookX:0,lookY:0})
   const rig=useRef<Rig>({x:0,z:0,yaw:0,speed:0,pitch:0,roll:0})
@@ -61,6 +66,7 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
   const drive=stage.venue==='drive'
   const prompt=fix.contact
   const heading=useRef<HTMLHeadingElement>(null)
+  const onCheckpoint=resume?.onCheckpoint
 
   const clearControls=useCallback(()=>{
     input.current.buttons.clear()
@@ -101,16 +107,21 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
     const timer=window.setTimeout(()=>{
       clearControls()
       sound('accept',.55)
-      if(index+1 === chapter.stages.length) { setPhase('ending'); return }
+      if(index+1 === chapter.stages.length) {
+        onCheckpoint?.(index,true)
+        setPhase('ending')
+        return
+      }
       if(archiveFor(chapter.id).checkpoint===index)setReel('milestone')
       backup.current=run.values
       setFix({x:0,z:0,speed:0,yaw:0})
       setRun(beginStage(chapter.stages[index+1],run.values))
+      onCheckpoint?.(index+1,false)
       setIndex(index+1)
       setPhase('film')
     },1500)
     return ()=>window.clearTimeout(timer)
-  },[chapter,index,phase,run.values,success,clearControls,sound])
+  },[chapter,index,phase,run.values,success,clearControls,sound,onCheckpoint])
 
   useEffect(()=>{
     if(!audio||phase!=='play'||!run.line||!window.speechSynthesis)return
@@ -245,7 +256,7 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
     {fixture&&exercise&&running&&<EquipmentPanel key={fixture.id} exercise={exercise} title={fixture.label} onClose={dismiss} onSolved={solve} onAction={action}/>}
 
     <header className="campaign-header">
-      <button className="campaign-chip" onClick={onBack}><ArrowLeft size={17}/> Events</button>
+      <button className="campaign-chip" onClick={onBack}><ArrowLeft size={17}/> {resume?'Timeline':'Events'}</button>
       <span><strong>{chapter.mission}</strong><small>{chapter.date} · {chapter.place}</small></span>
       <button className="campaign-chip" aria-label="Radio sound and narration" aria-pressed={audio} onClick={()=>{if(!audio)sound('radio',.55,true);setAudio(!audio)}}>
         {audio?<AudioLines size={19}/>:<VolumeOff size={19}/>}
@@ -253,7 +264,7 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
     </header>
 
     {!ready&&!unavailable&&<div className="campaign-loading" role="status">Loading {chapter.mission}…</div>}
-    {unavailable&&<section className="campaign-report"><h1>3D could not start</h1><p>This chapter uses your browser’s 3D graphics. You can return to the campaign and retry.</p><button className="campaign-primary" onClick={onBack}>Back to Past Events <ArrowRight size={17}/></button></section>}
+    {unavailable&&<section className="campaign-report"><h1>3D could not start</h1><p>This chapter uses your browser’s 3D graphics. You can return to the campaign and retry.</p><button className="campaign-primary" onClick={onBack}>{resume?'Back to timeline':'Back to Past Events'} <ArrowRight size={17}/></button></section>}
     {!reel&&ready&&!unavailable&&(phase==='film'||phase==='ending')&&<section className="campaign-caption" key={`${index}-${phase}`}>
       <div>
         <p>{phase==='ending'?'Mission outcome':index===0?player:stage.title}</p>
@@ -306,14 +317,14 @@ export default function Campaign({ chapter, onBack }: { chapter: Chapter; onBack
 
     {!reel&&!unavailable&&(phase==='report'||phase==='fail')&&<section className="campaign-report">
       <small>{chapter.mission}</small>
-      <h1 ref={heading} tabIndex={-1}>{phase==='fail'?'Simulation ended':'Chapter complete'}</h1>
+      <h1 ref={heading} tabIndex={-1}>{phase==='fail'?'Simulation ended':resume?'Earth orbit checkout complete':'Chapter complete'}</h1>
       <p>{phase==='fail'?run.failure:chapter.account}</p>
       <details><summary>Historical record</summary><p>{chapter.scale} Dialogue is written for the reenactment.</p>
         <ul className="campaign-roster">{chapter.roster.map(member=><li key={member.name}><strong>{member.name}</strong> <span>{member.role}</span></li>)}</ul>
         {chapter.source.map(link=><a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} ↗</a>)}
       </details>
       <div className="campaign-report-actions">{phase==='report'&&<button className="campaign-chip" onClick={()=>setReel('ending')}>Replay photographs</button>}<button className="campaign-primary" onClick={phase==='fail'?restart:onBack}>
-        {phase==='fail'?'Retry this part':'Back to Past Events'} {phase==='fail'?<ArrowRight size={17}/>:<Check size={17}/>}
+        {phase==='fail'?'Retry this part':resume?'Back to timeline':'Back to Past Events'} {phase==='fail'?<ArrowRight size={17}/>:<Check size={17}/>}
       </button></div>
     </section>}
     {reel&&<ArchiveReel id={chapter.id} mode={reel} onClose={()=>setReel(null)}/>}

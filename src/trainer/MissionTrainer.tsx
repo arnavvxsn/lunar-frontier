@@ -28,6 +28,8 @@ import { BaseDayRecap, BaseReadiness, FutureGoal } from './FutureBase'
 import type { SurfaceDrop } from './outpost/OutpostViewer'
 import { crewHints } from './outpost/crewHints'
 import Apollo from './apollo/Apollo'
+import { advanceStory, newStory, readStory, readStoryQuality, saveStory, saveStoryQuality } from './apollo/story/progress'
+import type { GraphicsQuality, StoryEvent } from './apollo/story/progress'
 import type { Dispatch } from './outpost/Dispatch'
 import { TabletStormTime } from './outpost/Dispatch'
 import './game-screen.css'
@@ -46,6 +48,7 @@ import type { SolarRecord } from './weather/archive'
 import { fieldData, tasks } from './tasks/catalog'
 
 const MarsMode = lazy(() => import('./mars/MarsMode'))
+const ApolloStory = lazy(() => import('./apollo/story/ApolloStory'))
 
 const icons: Record<IconId, typeof Moon> = {
   battery: BatteryCharging, wind: Wind, rover: Truck, shield: Shield,
@@ -162,6 +165,13 @@ function GarageWork({ status, riding, passengers, repaired, repair, setRepair, b
 function MissionTrainer() {
   const [chapter, setChapter] = useState<EventId>('eagle')
   const [episode, setEpisode] = useState<EventId|null>(null)
+  const [storyMode, setStoryMode] = useState<'campaign'|'replay'|null>(null)
+  const [returnToStory, setReturnToStory] = useState(false)
+  const [story, setStory] = useState(readStory)
+  const [replayStory, setReplayStory] = useState(newStory)
+  const campaignProgress = useRef(story)
+  const replayProgress = useRef(replayStory)
+  const [quality, setQuality] = useState(readStoryQuality)
   const [returnToArchive, setReturnToArchive] = useState(false)
   const [mars, setMars] = useState(false)
   const [returnToDestinations, setReturnToDestinations] = useState(false)
@@ -177,21 +187,53 @@ function MissionTrainer() {
     setReturnToArchive(false)
     setReturnToDestinations(true)
   }, [])
+  const leaveStory = useCallback(() => {
+    setStoryMode(null)
+    setReturnToStory(true)
+  }, [])
+  const updateStory = useCallback((event: StoryEvent) => {
+    const cache = storyMode === 'replay' ? replayProgress : campaignProgress
+    const next = advanceStory(cache.current, event)
+    if (next === cache.current) return next
+    cache.current = next
+    if (storyMode === 'replay') setReplayStory(next)
+    else {
+      saveStory(next)
+      setStory(next)
+    }
+    return next
+  }, [storyMode])
+  if (storyMode) return <Suspense fallback={<main className="game-title-screen mars-loading" role="status">Loading Apollo story…</main>}>
+    <ApolloStory progress={storyMode === 'replay' ? replayStory : story} quality={quality} replay={storyMode === 'replay'}
+      onAdvance={updateStory} onBack={leaveStory} />
+  </Suspense>
   if (mars) return <Suspense fallback={<main className="game-title-screen mars-loading" role="status">Loading Ares Station…</main>}>
     <MarsMode onBack={leaveMars} />
   </Suspense>
   if (episode === 'eagle') return <Apollo onBack={leaveEpisode} onContinue={leaveEpisode} />
   if (episode) return <CampaignEntry id={episode} onBack={leaveEpisode} />
-  if (!run) return <TitleScreen returnToArchive={returnToArchive} returnToDestinations={returnToDestinations} onMars={() => setMars(true)} onImpact={() => {
+  if (!run) return <TitleScreen returnToArchive={returnToArchive} returnToDestinations={returnToDestinations}
+    returnToStory={returnToStory} story={story} quality={quality} onQuality={(value: GraphicsQuality) => {
+      setQuality(value)
+      saveStoryQuality(value)
+    }} onStory={mode => {
+      if (mode === 'replay') {
+        replayProgress.current = newStory()
+        setReplayStory(replayProgress.current)
+      }
+      setStoryMode(mode)
+    }} onMars={() => { setReturnToStory(false); setMars(true) }} onImpact={() => {
     setReturnToArchive(false)
     setReturnToDestinations(false)
+    setReturnToStory(false)
     setFuture(false)
     setLabStart(true)
     setRun(startMission('first-light'))
   }} onFuture={() => {
+    setReturnToStory(false)
     setFuture(true)
     setRun(startMission('first-light'))
-  }} chapter={chapter} onSelect={setChapter} onStart={() => setEpisode(chapter)} />
+  }} chapter={chapter} onSelect={setChapter} onStart={() => { setReturnToStory(false); setEpisode(chapter) }} />
   return <Game initialMission={run} future={future} labStart={labStart} onTitle={() => {
     setReturnToArchive(!future && !labStart)
     setReturnToDestinations(future)

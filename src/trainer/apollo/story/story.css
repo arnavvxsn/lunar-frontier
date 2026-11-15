@@ -1,0 +1,13 @@
+.story-sequence { position: fixed; inset: 0; background: #080d14; isolation: isolate; }
+.story-sequence::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 100;
+  background: #070a0e; animation: story-reveal 620ms ease both;
+}
+.story-interstitial {
+  position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px;
+  background: #080d14; color: #e5eff7; text-align: center;
+}
+.story-interstitial h1 { font: 700 clamp(24px,4vw,42px)/1.1 var(--sans); }
+.story-interstitial p { margin: 10px 0 18px; color: #d0dfe8; }
+@keyframes story-reveal { from { opacity: 1; } to { opacity: 0; visibility: hidden; } }
+@media (prefers-reduced-motion: reduce) { .story-sequence::after { animation-duration: 120ms; } }

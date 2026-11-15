@@ -5,12 +5,14 @@
 .mode-picker { width: min(1100px,100%); margin-inline: auto; padding: clamp(16px,5vw,55px); }
 .mode-picker h1 { font: 720 clamp(34px,6vw,73px)/1.03 var(--sans); letter-spacing: -.045em; margin: 18px 0; }
 .mode-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.story-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
 .mode-tile {
   min-height: clamp(214px,30vw,340px); display: grid; align-content: space-between; justify-items: start;
   border: 1px solid #9bacae; border-radius: 8px; padding: clamp(13px,3vw,27px); text-align: left;
   color: #f5fcfa; background: linear-gradient(151deg,#182d3bf2,#10202cef); transition: border-color .2s, transform .2s, box-shadow .2s;
 }
 .mode-future { background: linear-gradient(149deg,#234746f5,#152d37f4); }
+.mode-story { background: linear-gradient(160deg,#101b27a0,#17212df7 72%),url('/mission/apollo/eagle.jpg') center 40%/cover,#192534; }
 .mode-tile:hover, .mode-tile:focus-visible { border-color: #c6f7e8; transform: translateY(-4px); box-shadow: 0 15px 40px #0109189c; }
 .mode-icon { display: grid; place-items: center; width: 45px; height: 45px; border-radius: 7px; border: 1px solid #679095; color: #bcf7e3; background: #45656b4f; }
 .mode-tile-copy { display: grid; margin-top: 13px; gap: 7px; }
@@ -22,6 +24,31 @@
 .archive-weather-details { color: #c6deeb; }
 @media (max-width:600px) { .mode-grid { grid-template-columns: 1fr; } .mode-tile { min-height: 170px; } .lunar-picker .mission-tile { aspect-ratio: 2; } }
 @media (prefers-reduced-motion: reduce) { .mode-tile { transition: none; } }
+
+.story-menu {
+  display: grid; align-items: center;
+  background: linear-gradient(90deg,#080e16f7,#080e16ea 40%,#080e1652),linear-gradient(0deg,#080e16,#080e1600 65%),url('/mission/apollo/eagle.jpg') center 42%/cover,#080e16;
+}
+.story-menu-content { width: min(1090px,100%); margin-inline: auto; padding: clamp(18px,5vw,68px); display: grid; gap: clamp(18px,4vh,42px); }
+.story-menu-content > .archive-back, .story-quality { justify-self: start; }
+.story-menu-intro { display: grid; justify-items: start; gap: 12px; }
+.story-menu-intro h1 { font: 400 clamp(53px,9vw,123px)/.94 var(--serif); letter-spacing: -.035em; text-shadow: 0 4px 25px #060c19; }
+.story-menu-intro p { font-size: clamp(15px,2.1vw,19px); color: #e4edf0; max-width: 41ch; }
+.story-menu-actions, .story-quality { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.story-menu-actions > span, .story-quality { color: #c2d7df; font-size: 13px; }
+.story-timeline { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; padding: 0; list-style: none; }
+.story-timeline-event { position: relative; overflow: hidden; border: 1px solid #8ea7ab6e; border-radius: 8px; min-height: 174px; display: grid; align-items: end; background: #111d2a; }
+.is-apollo11 { background: linear-gradient(90deg,#101e2af9,#13212bd9 48%,#111d2a5e),url('/mission/apollo/eagle.jpg') center 54%/cover,#111d2a; }
+.is-apollo12 { background: linear-gradient(90deg,#141e2df9,#151e2de0 48%,#151d2b5a),url('/mission/apollo/lightning.jpg') right 38%/cover,#111d2a; }
+.story-event-body { display: grid; justify-items: start; padding: clamp(12px,3vw,24px); gap: 3px; }
+.story-event-body time { font: 650 11px/1.3 var(--sans); letter-spacing: .065em; text-transform: uppercase; color: #adced6; }
+.story-event-body h2 { font: 750 clamp(23px,4vw,35px)/1.07 var(--sans); letter-spacing: -.04em; }
+.story-event-body p { color: #e0eaef; }
+.story-event-body > span, .story-replay { display: inline-flex; gap: 6px; align-items: center; color: #bdede0; margin-top: 8px; font-size: 12px; }
+.story-replay { text-decoration: underline; text-underline-offset: 3px; padding: 2px 0; }
+.story-event-status { display: grid; place-items: center; position: absolute; top: 13px; right: 13px; width: 31px; height: 31px; color: #cdf8db; background: #0d3735e8; border: 1px solid #79b69b; border-radius: 50%; }
+.story-quality select { color: #e9f1f3; background: #182a3a; border: 1px solid #587484; border-radius: 5px; padding: 6px 9px; }
+@media(max-width:600px) { .story-mode-grid, .story-timeline { grid-template-columns: 1fr; } .story-timeline-event { min-height: 134px; } }
 
 .mission-tile.archive {
   background: linear-gradient(151deg, color-mix(in srgb,var(--chapter-accent,#8dc7d7),#152333 84%),#0e1929f2);

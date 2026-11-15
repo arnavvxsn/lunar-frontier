@@ -1,6 +1,8 @@
-import { memo, useEffect, useMemo } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Path, Quaternion, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3 } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, MathUtils, Path, Quaternion, Shape, ShapeGeometry, SRGBColorSpace, Vector2, Vector3 } from 'three'
+import type { Group } from 'three'
 import { Fittings, Hatch } from '../../outpost/hardware'
 import { Block, Decal, Plate, Tube } from '../../outpost/models'
 import { finishFor, lunarReflection, random } from '../../outpost/materials'
@@ -42,8 +44,9 @@ function Skin({ vertices, color, foil = false }: { vertices: readonly Position[]
   </mesh>
 }
 
-const Face = memo(function Face({ name }: { name: string }) {
+const Face = memo(function Face({ name, egress }: { name: string; egress?: boolean }) {
   const { face, cabinWidth } = antaresDimensions
+  const hasEgress = egress !== undefined
   const outline = useMemo(() => {
     const w = cabinWidth / 2
     const shape = new Shape([[-w, 3.22], [w, 3.22], [w + .10, 4.77], [1.10, 5.49], [.89, 5.56], [-.89, 5.56], [-1.10, 5.49], [-w - .10, 4.77]].map(([x, y]) => new Vector2(x, y)))
@@ -52,8 +55,14 @@ const Face = memo(function Face({ name }: { name: string }) {
       hole.closePath()
       shape.holes.push(hole)
     }
+    if (hasEgress) {
+      const opening = new Path([new Vector2(-.4064, 3.33), new Vector2(.4064, 3.33),
+        new Vector2(.4064, 4.1428), new Vector2(-.4064, 4.1428)])
+      opening.closePath()
+      shape.holes.push(opening)
+    }
     return new ShapeGeometry(shape)
-  }, [cabinWidth])
+  }, [cabinWidth, hasEgress])
   return <>
     <mesh position-z={face} geometry={outline} castShadow receiveShadow>
       <meshStandardMaterial color={hues.forward} side={DoubleSide} {...finishFor('alloy')} />
@@ -82,13 +91,38 @@ const Face = memo(function Face({ name }: { name: string }) {
       ]}/>}
     </group>)}
     <Decal at={[0, 4.47, face + .016]} size={[.64, .157]} title={name} subtitle={name === 'ANTARES' ? 'LM–8 · APOLLO 14' : 'APOLLO LUNAR MODULE'} accent="#3b3931" branded={false} />
-    <Plate at={[0, 3.78, face + .025]} size={[.841, .875, .107]} color="#c1bcab" finish="alloy" radius={.058} />
-    <Hatch at={[0, 3.78, face + .09]} size={[.742, .778]} color="#b6b5aa" />
-    <Plate at={[.32, 3.74, face + .126]} size={[.113, .164, .055]} color="#545952" finish="alloy" radius={.01} />
-    <Plate at={[.325, 3.746, face + .158]} size={[.082, .118, .028]} color="#bdc0b2" finish="alloy" radius={.012} />
+    {hasEgress ? <EgressHatch open={egress === true} /> : <>
+      <Plate at={[0, 3.78, face + .025]} size={[.841, .875, .107]} color="#c1bcab" finish="alloy" radius={.058} />
+      <Hatch at={[0, 3.78, face + .09]} size={[.742, .778]} color="#b6b5aa" />
+      <Plate at={[.32, 3.74, face + .126]} size={[.113, .164, .055]} color="#545952" finish="alloy" radius={.01} />
+      <Plate at={[.325, 3.746, face + .158]} size={[.082, .118, .028]} color="#bdc0b2" finish="alloy" radius={.012} />
+    </>}
     <Fittings color="#64685c" pieces={[-.455, .455].flatMap(x=>[3.31, 3.61, 3.91, 4.17, 4.50, 4.68].map(y=>({at:[x, y, face + .017], size:[.031, .034, .014]})))}/>
   </>
 })
+
+function EgressHatch({ open }: { open: boolean }) {
+  const hinge = useRef<Group>(null)
+  const face = antaresDimensions.face
+  useFrame((_, delta) => {
+    const door = hinge.current
+    if (door) door.rotation.y = MathUtils.damp(door.rotation.y, open ? 1.77 : 0, 5.1, delta)
+  })
+  return <>
+    {sides.map(side => <group key={side}>
+      <Plate at={[side*.438,3.736,face]} size={[.064,.892,.092]} color="#c3beb0" finish="alloy" radius={.011}/>
+      <Plate at={[0,3.736+side*.437,face]} size={[.826,.058,.092]} color="#a9aa9d" finish="alloy" radius={.009}/>
+    </group>)}
+    <group ref={hinge} position={[-.406,3.736,face-.012]}>
+      <Plate at={[.406,0,0]} size={[.806,.806,.055]} color="#a9aa9d" finish="alloy" radius={.025}/>
+      <Hatch at={[.406,0,.035]} size={[.753,.756]} color="#a2a496"/>
+      <Hatch at={[.406,0,-.036]} size={[.743,.75]} color="#a5a699" turn={[0,Math.PI,0]}/>
+      <PanelMark at={[.405,.263,-.062]} size={[.58,.038]} text="FORWARD EGRESS HATCH" turn={[0,Math.PI,0]} back/>
+      <Tube at={[.645,.01,-.061]} radius={.062} length={.055} turn={[quarter,0,0]} color="#5c6356" finish="alloy"/>
+      <Plate at={[.645,.01,-.103]} size={[.144,.029,.023]} color="#b8b39d" finish="alloy" radius={.006}/>
+    </group>
+  </>
+}
 
 function Gear({ rotate, ladder, sensor }: { rotate: number; ladder: boolean; sensor: boolean }) {
   const pad = antaresDimensions.span / 2 - .46
@@ -234,11 +268,11 @@ function Dish() {
   </group>
 }
 
-export const AntaresVehicle = memo(function AntaresVehicle({ interior = false, name = 'ANTARES', cabinProps }: { interior?: boolean; name?: string; cabinProps?: ReactNode }) {
+export const AntaresVehicle = memo(function AntaresVehicle({ interior = false, name = 'ANTARES', cabinProps, egress }: { interior?: boolean; name?: string; cabinProps?: ReactNode; egress?: boolean }) {
   const { floor, height } = antaresDimensions
   return <>
     <DescentStage/>
-    <Face name={name} />
+    <Face name={name} egress={egress} />
     {sides.map(side => <HullSide key={side} side={side}/>)}
     <Plate at={[0, floor-.03, -.23]} size={[2.35, .064, 2.922]} color="#7b7a70" finish="alloy" radius={.028}/>
     <Plate at={[0, 4.311, -1.78]} size={[2.39, 2.19, .175]} color="#9ca098" finish="alloy" radius={.069}/>
@@ -257,7 +291,7 @@ export const AntaresVehicle = memo(function AntaresVehicle({ interior = false, n
       at:[Math.cos(i*halfTurn/6)*.403,6.000,-.533+Math.sin(i*halfTurn/6)*.403],size:[.032,.025,.032],color:'#74796e'
     }))}/>
     {interior && <group position={[0, floor, 0]}>
-      <AntaresCabin/>
+      <AntaresCabin physicalHatch={egress !== undefined}/>
       {cabinProps}
     </group>}
   </>
@@ -298,18 +332,18 @@ const MeshStowage = memo(function MeshStowage({ at, size, mark }: {at:Position;s
   </group>
 })
 
-export const AntaresCabin = memo(function AntaresCabin() {
+export const AntaresCabin = memo(function AntaresCabin({ physicalHatch = false }: { physicalHatch?: boolean } = {}) {
   return <>
     <Plate at={[0,.019,.067]} size={[2.098,.044,2.396]} color="#74776d" finish="alloy" radius={.009}/>
     <Fittings pieces={Array.from({length:16},(_,i)=>({at:[0,.044,-1.04+i*.137],size:[1.977,.012,.014],color:i%2?'#62675e':'#75796e'}))}/>
-    <Plate at={[0,.445,1.203]} size={[.759,.818,.071]} color="#b1b0a2" finish="alloy" radius={.044}/>
+    {!physicalHatch && <><Plate at={[0,.445,1.203]} size={[.759,.818,.071]} color="#b1b0a2" finish="alloy" radius={.044}/>
     <Hatch at={[0,.43,1.158]} size={[.679,.759]} color="#a19f91" turn={[0,halfTurn,0]} />
     <Plate at={[0,.588,1.126]} size={[.582,.126,.023]} color="#798173" finish="paint" radius={.014}/>
     <PanelMark at={[0,.59,1.112]} size={[.49,.052]} text="FORWARD EGRESS HATCH" turn={[0,halfTurn,0]} back/>
     <Tube at={[.156,.451,1.111]} radius={.070} length={.035} turn={[quarter,0,0]} color="#555d57" finish="rubber"/>
     <Tube at={[.156,.451,1.091]} radius={.052} length={.025} turn={[quarter,0,0]} color="#aeaca0" finish="alloy"/>
     <Block at={[.156,.450,1.072]} size={[.074,.017,.023]} color="#424c46" turn={[0,0,.3]}/>
-    <Fittings color="#7a8276" pieces={sides.flatMap(side=>[.16,.37,.59,.77].map(y=>({at:[side*.325,y,1.110],size:[.041,.03,.029]})))}/>
+    <Fittings color="#7a8276" pieces={sides.flatMap(side=>[.16,.37,.59,.77].map(y=>({at:[side*.325,y,1.110],size:[.041,.03,.029]})))}/></>}
     {sides.map(side=><group key={side}>
       <Plate at={[side*.73,1.162,1.01]} size={[.885,.486,.218]} color="#555f58" finish="alloy" radius={.028} />
       <Plate at={[side*.734,.94,1.08]} size={[.831,.057,.235]} color="#b9b1a1" finish="alloy" radius={.012} />
