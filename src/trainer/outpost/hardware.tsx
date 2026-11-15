@@ -54,7 +54,7 @@ export function Cable({ points, radius = .027, color = '#332e2c', segments = 18 
 export function Display({ at, size, turn, label, value, tint = '#82e2d0', mode }: {
   at: Position; size: [number, number]; turn?: Position; label: string; value: string; tint?: string; mode?: 'telemetry' | 'scope' | 'grid'
 }) {
-  const map = screenMap(label, value, tint, mode)
+  const map = screenMap(size, label, value, tint, mode)
   return <mesh position={at} rotation={turn}>
     <planeGeometry args={size} />
     <meshStandardMaterial map={map} emissiveMap={map} emissive="#a0c2c7" emissiveIntensity={.8} roughness={.44} metalness={.16} />

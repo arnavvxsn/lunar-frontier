@@ -12,9 +12,8 @@ import type { IconId, Mission, Outcome, ScenarioId, Source } from './mission'
 import './trainer.css'
 import OutpostViewer from './outpost/OutpostViewer'
 import MissionTablet, { TabletBuddy } from './MissionTablet'
-import HistoryChapter from './history/HistoryChapter'
-import type { WeatherId } from './weather/archive'
-import type { Observation } from './TitleScreen'
+import CampaignEntry from './campaign/CampaignEntry'
+import type { EventId } from './campaign/catalog'
 import TitleScreen from './TitleScreen'
 import { exitSpeed, newRover, parked, repairJobs, roverSeats } from './rover/drive'
 import type { RepairJob, RoverState } from './rover/drive'
@@ -28,7 +27,6 @@ import { advanceBaseDay, fieldDays, firstDay } from './operations'
 import { BaseDayRecap, BaseReadiness, FutureGoal } from './FutureBase'
 import type { SurfaceDrop } from './outpost/OutpostViewer'
 import { crewHints } from './outpost/crewHints'
-import type { Chapter } from './TitleScreen'
 import Apollo from './apollo/Apollo'
 import type { Dispatch } from './outpost/Dispatch'
 import { TabletStormTime } from './outpost/Dispatch'
@@ -160,20 +158,18 @@ function GarageWork({ status, riding, passengers, repaired, repair, setRepair, b
 }
 
 function MissionTrainer() {
-  const [chapter, setChapter] = useState<Chapter>('eagle')
-  const [prologue, setPrologue] = useState(false)
+  const [chapter, setChapter] = useState<EventId>('eagle')
+  const [episode, setEpisode] = useState<EventId|null>(null)
   const [returnToArchive, setReturnToArchive] = useState(false)
   const [future, setFuture] = useState(false)
   const [labStart, setLabStart] = useState(false)
   const [run, setRun] = useState<Mission | null>(null)
-  const [episode, setEpisode] = useState<{ event: WeatherId; observation?: Observation } | null>(null)
-  const leaveApollo = useCallback(() => {
-    setPrologue(false)
+  const leaveEpisode = useCallback(() => {
+    setEpisode(null)
     setReturnToArchive(true)
   }, [])
-  if (prologue) return <Apollo onBack={leaveApollo} onContinue={leaveApollo} />
-  if (episode) return <HistoryChapter id={episode.event} observation={episode.observation}
-    onBack={() => { setReturnToArchive(true); setEpisode(null) }}/>
+  if (episode === 'eagle') return <Apollo onBack={leaveEpisode} onContinue={leaveEpisode} />
+  if (episode) return <CampaignEntry id={episode} onBack={leaveEpisode} />
   if (!run) return <TitleScreen returnToArchive={returnToArchive} onImpact={() => {
     setReturnToArchive(false)
     setFuture(false)
@@ -182,13 +178,7 @@ function MissionTrainer() {
   }} onFuture={() => {
     setFuture(true)
     setRun(startMission('first-light'))
-  }} chapter={chapter} onSelect={setChapter} onStart={observation => {
-    if (chapter === 'eagle') setPrologue(true)
-    else {
-      const event = scenarios[chapter].event
-      if (event) setEpisode({ event, observation })
-    }
-  }} />
+  }} chapter={chapter} onSelect={setChapter} onStart={() => setEpisode(chapter)} />
   return <Game initialMission={run} future={future} labStart={labStart} onTitle={() => {
     setReturnToArchive(!future && !labStart)
     setLabStart(false)

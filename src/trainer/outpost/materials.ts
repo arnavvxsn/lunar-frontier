@@ -1,4 +1,6 @@
-import { CanvasTexture, ClampToEdgeWrapping, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
+import { fittedLine, paintDisplay } from './displayFace'
+import type { FaceSize } from './displayFace'
+import { CanvasTexture, EquirectangularReflectionMapping, NoColorSpace, RepeatWrapping, SRGBColorSpace } from 'three'
 
 export function random(seed: number) {
   return () => {
@@ -116,38 +118,40 @@ export function finishFor(finish: Finish) {
 
 const screens = new Map<string, CanvasTexture>()
 
-export function screenMap(label: string, value: string, tint: string, mode: 'telemetry' | 'scope' | 'grid' = 'telemetry') {
-  const key = [label, value, tint, mode].join('/')
-  const saved = screens.get(key)
-  if (saved) return saved
-  const texture = canvasTexture(512, ctx => {
-    ctx.scale(2, 2)
-    const wash = ctx.createLinearGradient(0, 0, 0, 256)
-    wash.addColorStop(0, '#182c36'); wash.addColorStop(1, '#061419'); ctx.fillStyle = wash; ctx.fillRect(0, 0, 256, 256)
-    ctx.strokeStyle = '#3e6572'; ctx.lineWidth = 2; ctx.strokeRect(8, 11, 240, 232)
-    ctx.fillStyle = tint; ctx.font = 'bold 17px monospace'; ctx.fillText(label, 18, 37, 218)
-    ctx.fillStyle = '#d5ebef'; ctx.font = 'bold 28px monospace'; ctx.fillText(value, 18, 77, 217)
-    ctx.strokeStyle = '#43636c'; ctx.strokeRect(20, 101, 215, 112)
-    for (let i = 1; i < 7; i++) { ctx.fillRect(20 + i * 30, 102, 1, 110); ctx.fillRect(20, 101 + i * 16, 215, 1) }
-    ctx.strokeStyle = tint; ctx.fillStyle = tint; ctx.lineWidth = 2.5
-    if (mode === 'scope') {
-      for (const radius of [20, 38, 52]) { ctx.beginPath(); ctx.arc(127, 157, radius, 0, Math.PI * 2); ctx.stroke() }
-      ctx.beginPath(); ctx.moveTo(127, 157); ctx.lineTo(166, 124); ctx.stroke()
-      for (const [x, y] of [[98, 146], [140, 124], [163, 165]]) ctx.fillRect(x, y, 5, 5)
-    } else if (mode === 'grid') {
-      for (const [i, height] of [20, 38, 55, 44, 69, 71, 63, 91, 78, 83].entries()) ctx.fillRect(29 + i * 20, 205 - height, 9, height)
-    } else {
+export function screenMap(size:FaceSize, label: string, value: string, tint: string, mode: 'telemetry' | 'scope' | 'grid' = 'telemetry') {
+  const key = [...size,label,value,tint,mode].join('/')
+  const saved=screens.get(key)
+  if(saved)return saved
+  const texture=paintDisplay(size,224,(ctx,w)=>{
+    const wash=ctx.createLinearGradient(0,0,0,224)
+    wash.addColorStop(0,'#182c36');wash.addColorStop(1,'#061419');ctx.fillStyle=wash;ctx.fillRect(0,0,w,224)
+    const x=Math.min(14,w*.09),inner=w-2*x
+    ctx.strokeStyle='#3e6572';ctx.lineWidth=2;ctx.strokeRect(x*.5,8,w-x,205)
+    ctx.fillStyle=tint;fittedLine(ctx,label,x,30,inner,18)
+    ctx.fillStyle='#d5ebef';fittedLine(ctx,value,x,67,inner,31)
+    const top=85,height=101
+    ctx.strokeStyle='#43636c';ctx.strokeRect(x,top,inner,height)
+    for(let i=1;i<6;i++){ctx.fillRect(x+inner*i/6,top,1,height);ctx.fillRect(x,top+height*i/6,inner,1)}
+    ctx.strokeStyle=tint;ctx.fillStyle=tint;ctx.lineWidth=2.3
+    if(mode==='scope'){
+      const r=Math.min(inner*.38,43),cx=w/2,cy=top+height/2
+      for(const step of [.34,.67,1]){ctx.beginPath();ctx.arc(cx,cy,r*step,0,Math.PI*2);ctx.stroke()}
+      ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+r*.67,cy-r*.61);ctx.stroke()
+      ctx.fillRect(cx+r*.42,cy-r*.23,4,4)
+    }else if(mode==='grid'){
+      for(const [i,level] of [20,38,55,44,69,71,63,91,78,83].entries())ctx.fillRect(x+inner*(i+.28)/10,top+height-level,inner*.048,level)
+    }else{
       ctx.beginPath()
-      for (const [i, y] of [171, 164, 170, 147, 145, 158, 140, 138, 151, 122, 130, 127].entries()) {
-        if (i === 0) ctx.moveTo(22, y)
-        else ctx.lineTo(22 + i * 19, y)
+      for(const [i,y] of [65,58,64,41,39,52,34,32,45,16,24,21].entries()){
+        const px=x+i*inner/11
+        if(i===0)ctx.moveTo(px,top+y)
+        else ctx.lineTo(px,top+y)
       }
       ctx.stroke()
     }
-    ctx.font = '12px monospace'; ctx.fillText('SHACKLETON SYSTEMS  •  01', 20, 231)
+    fittedLine(ctx,'SHACKLETON SYSTEMS  •  01',x,205,inner,13)
   })
-  texture.wrapS = texture.wrapT = ClampToEdgeWrapping
-  screens.set(key, texture)
+  screens.set(key,texture)
   return texture
 }
 

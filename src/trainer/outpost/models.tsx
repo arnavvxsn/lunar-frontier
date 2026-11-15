@@ -1,8 +1,12 @@
+import { fittedLine, paintDisplay } from './displayFace'
 import { useEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { BufferGeometry, CanvasTexture, DoubleSide, MathUtils, Shape, ExtrudeGeometry, SRGBColorSpace } from 'three'
 import type { Group } from 'three'
+import CrewHelmet from './CrewHelmet'
+import { clothShape, pressureFabric } from './crewSurfaces'
+import type { ClothSection } from './crewSurfaces'
 import { Cable, Display, Fittings, Hatch } from './hardware'
 import { finishFor, solarMap } from './materials'
 import type { Finish } from './materials'
@@ -62,34 +66,18 @@ export function Plate({ at, size, color = shell, radius = .07, turn, finish = 'p
 export function Decal({ at, size, title, accent = '#314771', turn, subtitle = 'SHACKLETON OUTPOST', branded = true }: {
   at: Position; size: [number, number]; title: string; accent?: string; turn?: Position; subtitle?: string; branded?: boolean
 }) {
-  const map = useMemo(() => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 512
-    canvas.height = 184
-    const ctx = canvas.getContext('2d')
-    if (ctx) {
-      ctx.scale(2, 2)
-      ctx.fillStyle = '#e0e6df'
-      ctx.fillRect(0, 0, 256, 92)
-      ctx.lineWidth = 3
-      ctx.strokeStyle = '#f7f7e8'
-      ctx.strokeRect(1.5, 1.5, 253, 89)
-      ctx.fillStyle = accent
-      ctx.fillRect(5, 5, 45, 82)
-      if (branded) paintMissionMark(ctx, 27.5, 40, 32)
-      ctx.font = 'bold 26px sans-serif'
-      ctx.fillText(title, 58, 37, 190)
-      ctx.font = 'bold 11px monospace'
-      ctx.fillText(subtitle, 58, 57, 189)
-      ctx.fillRect(58, 65, 187, 1)
-      for (let i = 0; i < 12; i++) ctx.fillRect(58 + i * 8, 72, i % 3 ? 4 : 2, 5)
-      if (branded) ctx.fillText('LUNAR FRONTIER', 156, 79, 91)
-    }
-    const texture = new CanvasTexture(canvas)
-    texture.colorSpace = SRGBColorSpace
-    texture.anisotropy = 12
-    return texture
-  }, [title, accent, subtitle, branded])
+  const [faceWidth,faceHeight]=size
+  const map=useMemo(()=>paintDisplay([faceWidth,faceHeight],92,(ctx,w)=>{
+    ctx.fillStyle='#e0e6df';ctx.fillRect(0,0,w,92)
+    ctx.lineWidth=2;ctx.strokeStyle='#f7f7e8';ctx.strokeRect(2,2,w-4,88)
+    const tab=Math.min(45,w*.19),start=tab+11,available=w-start-7
+    ctx.fillStyle=accent;ctx.fillRect(5,5,tab,82)
+    if(branded)paintMissionMark(ctx,5+tab/2,41,tab*.72)
+    fittedLine(ctx,title,start,branded||subtitle?36:57,available,26,'sans-serif')
+    if(subtitle)fittedLine(ctx,subtitle,start,57,available,11)
+    ctx.fillRect(start,65,available,1)
+    if(branded)fittedLine(ctx,'LUNAR FRONTIER',start,80,available,10)
+  }),[faceWidth,faceHeight,title,accent,subtitle,branded])
 
   useEffect(() => () => map.dispose(), [map])
   return <mesh position={at} rotation={turn}>
@@ -431,91 +419,214 @@ export function RadioMast({ powered, motion }: { powered: boolean; motion: Motio
   </>
 }
 
-const suitSeam = '#8d9aa9'
-const suitJoint = '#485266'
+const suitCloth = '#d5d2c5'
+const suitHarness = '#938f80'
+const connectionMetal = '#888b86'
+const crewSides = [-1, 1] as const
+const torsoCloth = [
+  [-.257,.133,.103,.091,-.008],[-.222,.177,.138,.115,-.005],[-.16,.188,.151,.137,-.01],
+  [-.075,.182,.154,.134,-.007],[.014,.190,.163,.142,-.007],[.101,.224,.164,.137,-.012],
+  [.180,.238,.172,.141,-.02],[.245,.228,.153,.135,-.018],[.288,.187,.119,.123,-.014],
+  [.332,.148,.111,.106,0],[.362,.117,.095,.092,.007],
+] as const
+const sleeveCloth = [
+  [-.303,.061,.054,.054,0],[-.277,.072,.064,.062,0],[-.236,.067,.063,.067,.001],
+  [-.206,.075,.074,.069,-.002],[-.177,.079,.081,.070,-.006],[-.131,.081,.082,.072,0],
+  [-.084,.096,.094,.084,-.011],[-.039,.104,.104,.094,-.014],[.009,.082,.086,.077,-.017],
+  [.036,.038,.045,.039,-.021],
+] as const
+const forearmCloth = [
+  [-.214,.047,.055,.048,0],[-.181,.057,.053,.059,.002],[-.156,.063,.061,.061,.001],
+  [-.129,.064,.073,.054,.008],[-.085,.070,.071,.071,-.005],[-.045,.078,.075,.066,0],
+  [-.013,.074,.076,.073,-.004],[.026,.059,.060,.065,0],[.053,.024,.031,.033,0],
+] as const
+const thighCloth = [
+  [-.444,.092,.082,.083,0],[-.397,.095,.091,.084,.004],[-.352,.088,.087,.077,.007],
+  [-.296,.098,.101,.087,.005],[-.233,.101,.105,.087,0],[-.169,.113,.104,.100,-.009],
+  [-.099,.118,.113,.101,-.008],[-.021,.120,.113,.101,-.019],[.027,.072,.059,.071,-.016],
+] as const
+const calfCloth = [
+  [-.414,.092,.076,.084,-.005],[-.368,.092,.086,.086,0],[-.320,.083,.077,.081,-.001],
+  [-.276,.089,.082,.082,-.002],[-.212,.085,.095,.094,-.007],[-.156,.090,.090,.092,-.007],
+  [-.089,.086,.088,.089,-.004],[-.039,.091,.103,.083,.008],[.006,.094,.099,.073,.012],
+  [.036,.066,.069,.059,.017],
+] as const
 
-function SuitSegment({ at, radius, length, color = shell, scale = [1, 1, 1] }: {
-  at: Position; radius: number; length: number; color?: string; scale?: Position
+function SuitCloth({profile,color=suitCloth,ripple=.034,frequency=59}:{
+  profile:readonly ClothSection[];color?:string;ripple?:number;frequency?:number
 }) {
-  return <mesh position={at} scale={scale} castShadow>
-    <capsuleGeometry args={[radius, length, 5, 12]} />
-    <meshStandardMaterial color={color} {...finishFor('fabric')} />
+  const geometry=useMemo(()=>clothShape(profile,ripple,frequency),[profile,ripple,frequency])
+  return <mesh geometry={geometry} castShadow receiveShadow>
+    <meshStandardMaterial color={color} {...pressureFabric()}/>
   </mesh>
 }
 
-export function Astronaut({ index, rig, seated = false, fictionalMarks = true }: { index: number; rig: (slot: number, group: Group | null) => void; seated?: boolean; fictionalMarks?: boolean }) {
-  const color = stripes[index]
-  const name = ['COMMANDER', 'ENGINEER', 'SCIENCE', 'PILOT'][index]
+function Bellows({at,radius,width,color=suitHarness,segments=4}:{
+  at:Position;radius:number;width:number;color?:string;segments?:number
+}) {
+  return <group position={at}>
+    {Array.from({length:segments},(_,i)=>{
+      const t=i/(segments-1)-.5
+      return <mesh key={i} position={[0,t*width,0]} rotation={[Math.PI/2,0,0]} scale={[1,.9,1]}>
+        <torusGeometry args={[radius*(1-Math.abs(t)*.16),.0068,7,22]}/>
+        <meshStandardMaterial color={color} {...finishFor('fabric')}/>
+      </mesh>
+    })}
+  </group>
+}
+
+function LifesupportPack({index,color,fictionalMarks}:{
+  index:number;color:string;fictionalMarks:boolean
+}) {
   return <>
-    <group position={[0, 1.19, 0]} ref={part => { rig(0, part) }}>
-      <Plate at={[0, .105, -.205]} size={[.42, .51, .28]} radius={.09} color="#adae9f" />
-      {fictionalMarks && <Decal at={[0, .177, -.363]} size={[.258, .085]} title={`EVA 0${index + 1}`} turn={[0, Math.PI, 0]} accent={color} />}
-      <Fittings color="#576060" pieces={Array.from({ length: 6 }, (_, i) => ({ at: [0, -.087 + i * .032, -.374], size: [.213, .014, .018] }))} />
-      <Cable points={[[.18, .21, -.32], [.254, .21, -.228], [.258, .36, -.084], [.18, .394, .015]]} radius={.022} color="#454b49" />
-      <Cable points={[[-.17, -.042, -.32], [-.239, -.075, -.137], [-.211, -.063, .08], [-.104, -.03, .183]]} radius={.023} color="#b28b50" />
-      <Plate at={[0, .081, -.35]} size={[.28, .32, .024]} color={suitSeam} />
-      {[-1, 1].map(side => <Tube key={side} at={[side * .162, .103, -.326]} radius={.034} length={.38} color="#cbd7e6" />)}
-      <SuitSegment at={[0, .102, 0]} radius={.237} length={.15} scale={[1.03, 1, .65]} />
-      <SuitSegment at={[0, -.145, -.017]} radius={.204} length={.075} scale={[1.05, .83, .75]} color="#c6c7b8" />
-      <Plate at={[0, -.125, .13]} size={[.396, .088, .047]} color={suitJoint} />
-      <Plate at={[0, -.124, .161]} size={[.115, .051, .024]} color="#9d9d89" finish="alloy" />
-      {[-1, 1].map(side => <Plate key={side} at={[side * .19, -.183, .061]} size={[.087, .147, .14]} color="#8a968d" finish="fabric" turn={[.12, side * .18, 0]} />)}
-      <Plate at={[0, .064, .161]} size={[.245, .151, .071]} radius={.033} color="#60738a" />
-      <Fittings pieces={[-1,1].flatMap(side=>[.087,.179,.247].map(y=>({
-        at:[side*.143,y,.182], size:[.038,.042,.033],color:'#6d7b7d',
-      })))}/>
-      {fictionalMarks && <Decal at={[0, .094, .2]} size={[.186, .064]} title={name} accent={color} />}
-      <Block at={[0, .019, .201]} size={[.14, .019, .01]} color={color} />
-      <Fittings pieces={[-.126, .126].flatMap(x => [.044, .085, .126].map((y, i) => ({ at: [x, y, .181], size: [.031, .023, .03], color: i === 1 ? '#d6ad62' : '#6e8e87' })))} />
-      {fictionalMarks && <MissionBadge at={[-.139,.216,.146]} size={.102} />}
-      <Plate at={[0, -.074, .146]} size={[.118, .07, .047]} color="#a59a82" />
-      <Tube at={[0, .358, .009]} radius={.149} length={.072} color={suitSeam} />
-      <group position={[0, .489, .012]} ref={part => { rig(1, part) }}>
-        <mesh scale={[.193, .205, .174]} castShadow>
-          <sphereGeometry args={[1, 22, 16]} /><meshStandardMaterial color="#e5eaf0" roughness={.52} />
-        </mesh>
-        <mesh position={[0, .006, .087]} scale={[.167, .117, .128]}>
-          <sphereGeometry args={[1, 22, 16]} />
-          <meshPhysicalMaterial color="#513d29" metalness={.37} roughness={.22} clearcoat={1} clearcoatRoughness={.14} />
-        </mesh>
-        <Ball at={[-.064, .05, .194]} radius={.027} scale={[1.85, .29, .27]} color="#ffe6af" />
-        <Ball at={[.062, -.035, .201]} radius={.016} scale={[1.9, .29, .24]} color="#9ab2ce" />
-        {[-1, 1].map(side => <group key={side}>
-          <Tube at={[side * .181, -.043, .03]} radius={.05} length={.034} turn={[0, 0, Math.PI / 2]} color="#3b4547" />
-          <Tube at={[side * .201, -.043, .03]} radius={.038} length={.014} turn={[0, 0, Math.PI / 2]} color={color} />
-          <Plate at={[side * .124, .093, .14]} size={[.054, .032, .046]} color="#9d9d8f" turn={[0, side * .62, 0]} />
-          <Block at={[side * .128, .092, .165]} size={[.022, .012, .008]} color="#e0d7a8" glow="#f5c87f" />
-        </group>)}
-      </group>
-      {[-1, 1].map((side, limb) => <group key={side} position={[side * .238, .234, .004]} ref={part => { rig(2 + limb, part) }}>
-        <group rotation={[0, 0, side * .13]}>
-          <Ball at={[0, -.045, 0]} radius={.106} color={shell} scale={[.9, 1, .95]} />
-          <SuitSegment at={[0, -.17, 0]} radius={.073} length={.18} />
-          <Tube at={[side * .013, -.105, .004]} radius={.082} length={.037} color={color} />
-          <group position={[0, -.304, 0]} ref={part => { rig(4 + limb, part) }}>
-            <Ball at={[0, 0, 0]} radius={.069} color={suitJoint} />
-            <SuitSegment at={[0, -.113, .005]} radius={.061} length={.139} />
-            <Plate at={[0, -.124, .064]} size={[.093, .116, .031]} color={limb === 0 ? '#4a6f94' : suitSeam} />
-            <Tube at={[0, -.215, .008]} radius={.059} length={.036} color={color} />
-            <Ball at={[0, -.259, .026]} radius={.067} color="#dee4ea" scale={[.8, 1, .75]} />
-            <Ball at={[-side * .046, -.251, .06]} radius={.025} color="#c4cfdb" />
+    <Plate at={[0,.112,-.207]} size={[.419,.503,.24]} radius={.065} color="#b9b7a7" finish="fabric"/>
+    <Plate at={[0,.196,-.360]} size={[.298,.334,.086]} radius={.038} color="#c6c1b0" finish="fabric"/>
+    <Plate at={[0,.425,-.225]} size={[.282,.126,.191]} radius={.023} color="#b7b8a9" finish="fabric"/>
+    <Plate at={[0,.426,-.308]} size={[.239,.087,.087]} radius={.020} color="#dedad0" finish="fabric"/>
+    <Plate at={[-.135,.013,-.344]} size={[.092,.209,.033]} color="#777c74" radius={.018} finish="alloy"/>
+    <Plate at={[.126,.063,-.371]} size={[.119,.121,.045]} color="#97998e" radius={.023} finish="alloy"/>
+    <Fittings pieces={Array.from({length:8},(_,i)=>({at:[-.134,-.075+i*.025,-.369],size:[.085,.009,.012],color:'#575d59'}))}/>
+    <Cable points={[[.177,.322,-.336],[.229,.292,-.28],[.241,.223,-.182],[.218,.118,-.070],[.154,.051,.146]]} radius={.026} color="#8e897b" segments={18}/>
+    <Cable points={[[-.165,.185,-.298],[-.219,.134,-.218],[-.218,.072,-.113],[-.179,.049,.124]]} radius={.019} color="#615a50" segments={15}/>
+    <Tube at={[.135,.455,-.255]} radius={.012} length={.32} color="#88877b" turn={[.26,0,-.11]} finish="alloy"/>
+    {fictionalMarks&&<Decal at={[0,.229,-.408]} size={[.21,.067]} title={`EVA 0${index+1}`} turn={[0,Math.PI,0]} accent={color}/>}
+  </>
+}
+
+function SuitConnections({external,casual}: {external:boolean;casual:boolean}) {
+  return <>
+    {crewSides.map(side=><group key={side} position={[side*.142,.052,.144]} rotation={[Math.PI/2,0,side*.19]}>
+      <Tube at={[0,0,0]} radius={.044} length={.030} color={connectionMetal} finish="alloy"/>
+      <Tube at={[0,-.020,0]} radius={.034} length={.020} color={side<0?'#914c3e':'#506a7e'} finish="alloy"/>
+      <Tube at={[0,-.035,0]} radius={.023} length={.012} color="#646863" finish="alloy"/>
+    </group>)}
+    {external&&<group position={[0,.127,.155]}>
+      <Plate at={[0,0,.025]} size={[.247,.172,.092]} radius={.023} color="#a9ada2" finish="alloy"/>
+      <Plate at={[0,.009,.076]} size={[.221,.147,.021]} radius={.011} color="#777e76" finish="alloy"/>
+      <Tube at={[-.065,.021,.091]} radius={.036} length={.020} color="#4d554e" turn={[Math.PI/2,0,0]} finish="alloy"/>
+      <Tube at={[-.065,.021,.102]} radius={.026} length={.012} color="#bac2ab" turn={[Math.PI/2,0,0]} finish="alloy"/>
+      <Block at={[-.066,.028,.112]} size={[.022,.004,.006]} color="#665c43" turn={[0,0,.49]}/>
+      <Fittings pieces={[-.036,.002,.039].map((y,i)=>({at:[.050,y,.094],size:[.036,.017,.025],color:i===2?'#9a5238':'#4f554f'}))}/>
+      <Fittings shape="hex" pieces={[-.096,.095].flatMap(x=>[-.057,.059].map(y=>({at:[x,y,.091],size:[.014,.009,.014],turn:[Math.PI/2,0,0],color:'#b6b5a3'})))}/>
+      <Cable points={[[.083,-.060,.078],[.139,-.086,.065],[.160,-.114,-.001],[.137,-.094,-.025]]} radius={.010} color="#4c544f"/>
+    </group>}
+    {!external&&<Plate at={[0,.026,.142]} size={[.121,.069,.030]} radius={.013} color={casual?'#858477':'#777e74'} finish="fabric"/>}
+  </>
+}
+
+function PressureGlove({side,external}: {side:number;external:boolean}) {
+  const palm=external?'#a9a79a':'#535956'
+  const tip=external?'#617887':'#383b37'
+  return <group position={[0,-.215,.022]} rotation={[.12,-side*.08,side*.09]}>
+    <Plate at={[0,-.026,.014]} size={[.107,.108,.093]} color={palm} finish={external?'fabric':'rubber'} radius={.036}/>
+    {[-.037,-.012,.013,.037].map((x,i)=><group key={x} position={[x,-.058,.025]} rotation={[-.37+i*.038,0,(1.5-i)*.080]}>
+      <mesh position={[0,-.025,.011]}>
+        <capsuleGeometry args={[.014,.035-i*.004,5,11]}/>
+        <meshStandardMaterial color={palm} {...finishFor('fabric')}/>
+      </mesh>
+      <mesh position={[0,-.048+i*.003,.020]} rotation={[-.42,0,0]}>
+        <capsuleGeometry args={[.013,.018,4,10]}/>
+        <meshStandardMaterial color={tip} {...finishFor('rubber')}/>
+      </mesh>
+    </group>)}
+    <mesh position={[-side*.049,-.038,.044]} rotation={[-.64,0,-side*.51]}>
+      <capsuleGeometry args={[.017,.051,5,10]}/>
+      <meshStandardMaterial color={tip} {...finishFor('rubber')}/>
+    </mesh>
+    <Fittings pieces={[-.033,.033].map(x=>({at:[x,-.009,.065],size:[.013,.043,.008],turn:[0,0,-x],color:'#878b83'}))}/>
+  </group>
+}
+
+function MoonBoot({external}: {external:boolean}) {
+  return <>
+    <Plate at={[0,-.410,.041]} size={external?[.217,.152,.310]:[.170,.127,.260]} radius={.060} color={external?'#a5a19a':'#90958c'} finish="fabric"/>
+    <Plate at={[0,-.471,.042]} size={external?[.221,.052,.325]:[.174,.041,.265]} radius={.024} color={external?'#53534e':'#424845'} finish="rubber"/>
+    <Plate at={[0,-.436,.162]} size={[.174,.058,.104]} radius={.026} color={external?'#7f8690':'#717874'} finish="fabric"/>
+    <Fittings pieces={Array.from({length:9},(_,i)=>({
+      at:[0,-.497,-.091+i*.033],size:[external?.201:.159,.018,.022],color:i%2?'#64645c':'#595950',
+    }))}/>
+    <Cable points={[[-.076,-.360,.12],[-.058,-.345,.135],[0,-.333,.141],[.058,-.345,.135],[.076,-.360,.12]]} radius={.006} color="#cbc3ae"/>
+  </>
+}
+
+function SuitFlag() {
+  const flag=useMemo(()=>paintDisplay([.067,.043],91,(ctx,w)=>{
+    ctx.fillStyle='#d9cbb2';ctx.fillRect(0,0,w,91)
+    ctx.fillStyle='#9c493e'
+    for(let row=0;row<13;row+=2)ctx.fillRect(0,row*7,w,7)
+    ctx.fillStyle='#38445c';ctx.fillRect(0,0,w*.44,49)
+    ctx.fillStyle='#e6dcc2'
+    for(let y=0;y<5;y++)for(let x=0;x<6;x++)ctx.fillRect(4+x*8+(y%2)*3,4+y*9,2.4,2.4)
+  }),[])
+  useEffect(()=>()=>flag.dispose(),[flag])
+  return <mesh position={[-.091,-.100,.042]} rotation={[0,-1.23,.14]}>
+    <planeGeometry args={[.067,.043]}/><meshStandardMaterial map={flag} roughness={.87} polygonOffset polygonOffsetFactor={-2}/>
+  </mesh>
+}
+
+export function Astronaut({
+  index,rig,seated=false,fictionalMarks=true,equipment='eva',commander=false,late=false,surname,
+}: {
+  index:number;rig:(slot:number,group:Group|null)=>void;seated?:boolean;fictionalMarks?:boolean;
+  equipment?:'eva'|'flight'|'shirtsleeves';commander?:boolean;late?:boolean;surname?:string
+}) {
+  const external=equipment==='eva'
+  const casual=equipment==='shirtsleeves'
+  const uniform=casual?'#b7b5a9':suitCloth
+  const color=fictionalMarks ? stripes[((index%stripes.length)+stripes.length)%stripes.length] : commander ? '#9d4740' : '#87928b'
+  const name=['COMMANDER','ENGINEER','SCIENCE','PILOT'][index%4]
+
+  return <>
+    <group position={[0,1.19,0]} ref={part=>rig(0,part)}>
+      <SuitCloth profile={torsoCloth} color={uniform}/>
+      {external&&<LifesupportPack index={index} color={color} fictionalMarks={fictionalMarks}/>}
+      <Cable points={[[0,-.244,.095],[0,-.200,.139],[0,-.114,.163],[0,-.070,.169]]} radius={.006} color="#a7a193" segments={14}/>
+      <Cable points={[[-.159,-.092,.098],[-.101,-.097,.145],[0,-.104,.156],[.102,-.099,.144],[.162,-.099,.097]]} radius={.010} color={suitHarness}/>
+      <Plate at={[0,-.104,.160]} size={[.107,.050,.029]} radius={.008} color="#969785" finish="alloy"/>
+      <Plate at={[0,-.104,.177]} size={[.065,.029,.018]} radius={.006} color="#59655c" finish="alloy"/>
+      <SuitConnections external={external} casual={casual}/>
+      <Cable points={[[.197,.082,-.018],[.210,.146,.072],[.188,.240,.119],[.143,.301,.093],[.089,.338,.058]]} radius={.006} color="#aaa494" />
+      <Cable points={[[-.197,.075,-.023],[-.203,.144,.063],[-.185,.235,.12],[-.140,.289,.102],[-.083,.338,.063]]} radius={.006} color="#b1a994" />
+      {fictionalMarks&&<Decal at={[-.101,.251,.143]} size={[.123,.047]} title={name} accent={color}/>}
+      {!fictionalMarks&&surname&&<Decal at={[-.101,.245,.147]} size={[.105,.030]} title={surname.toUpperCase()} subtitle="" accent="#6e6d62" branded={false}/>}
+      {!fictionalMarks&&crewSides.map(side=><group key={side}>
+        <Cable points={[[side*.108,.341,.058],[side*.127,.251,.125],[side*.142,.142,.151],[side*.121,-.061,.144]]} radius={.0082} color="#d7cfb7" segments={22}/>
+        <Fittings pieces={[{at:[side*.131,.183,.151],size:[.031,.028,.011],color:'#8b8a7c'},
+          {at:[side*.134,.179,.161],size:[.018,.010,.008],color:'#dad3ba'}]}/>
+      </group>)}
+      {fictionalMarks&&<MissionBadge at={[.084,.242,.150]} size={.082}/>}
+      <group position={[0,.489,.012]}><CrewHelmet external={external} index={index} future={fictionalMarks} late={late} rig={rig}/></group>
+      {crewSides.map((side,limb)=><group key={side} position={[side*.237,.236,.005]} ref={part=>rig(2+limb,part)}>
+        <group rotation={[0,0,side*.11]}>
+          <SuitCloth profile={sleeveCloth} color={uniform} ripple={.044}/>
+          <Plate at={[side*.079,-.125,.024]} size={[.026,.138,.114]} radius={.012}
+            color={fictionalMarks||commander?color:'#c4bba8'} finish="fabric" turn={[.02,side*.05,side*.14]}/>
+          {!fictionalMarks&&side===-1&&<SuitFlag/>}
+          <Bellows at={[0,-.273,0]} radius={.065} width={.048} segments={3}/>
+          <group position={[0,-.300,0]} ref={part=>rig(4+limb,part)}>
+            <SuitCloth profile={forearmCloth} color={uniform} ripple={.045}/>
+            <Cable points={[[side*.025,-.038,.071],[side*.027,-.092,.077],[side*.025,-.136,.061],[side*.205*.12,-.175,.050]]} radius={.0047} color="#a89f8c"/>
+            <Plate at={[side*.008,-.130,.070]} size={[.081,.089,.022]} radius={.014}
+              color={limb===0&&external?'#7b8587':'#bbb5a7'} finish="fabric"/>
+            <Tube at={[0,-.197,0]} radius={.055} length={.032}
+              color={external?suitHarness:side<0?'#60798b':'#964e41'} finish="alloy"/>
+            <PressureGlove side={side} external={external}/>
           </group>
         </group>
       </group>)}
     </group>
-    {[-1, 1].map((side, limb) => <group key={side} position={[side * .126, .929, -.012]} rotation={seated ? [-1.27,0,0] : undefined} ref={part => { rig(6 + limb, part) }}>
-      <SuitSegment at={[0, -.207, 0]} radius={.104} length={.344} scale={[1, 1, .89]} />
-      <Tube at={[0, -.295, .005]} radius={.105} length={.039} color={suitSeam} />
-      <Plate at={[side * .077, -.2, .036]} size={[.066, .178, .105]} color="#9aa79d" finish="fabric" turn={[.11, .1, side * .085]} radius={.045} />
-      <group position={[0, -.427, .007]} rotation={seated ? [1.39,0,0] : undefined} ref={part => { rig(8 + limb, part) }}>
-        <Ball at={[0, 0, .067]} radius={.106} color="#b0bacc" scale={[.91, .91, .48]} />
-        <SuitSegment at={[0, -.179, .006]} radius={.087} length={.245} />
-        <Plate at={[0, -.204, .081]} size={[.146, .192, .017]} radius={.027} color="#acb9c9" />
-        <Tube at={[0, -.332, .005]} radius={.104} length={.08} color={suitJoint} />
-        <Plate at={[0, -.412, .051]} size={[.21, .159, .302]} radius={.071} color="#bac3cf" />
-        <Plate at={[0, -.48, .057]} size={[.22, .048, .31]} radius={.015} color="#292f3b" finish="rubber" />
-        <Fittings pieces={Array.from({ length: 5 }, (_, i) => ({ at: [0, -.501, -.044 + i * .05], size: [.213, .018, .024], color: i % 2 ? '#484b47' : '#626058' }))} />
-        <Fittings pieces={[-.054, .054].map(x => ({ at: [x, -.279, .084], size: [.025, .057, .021], color }))} />
+    {crewSides.map((side,limb)=><group key={side} position={[side*.123,.929,-.012]}
+      rotation={seated?[-1.27,0,0]:undefined} ref={part=>rig(6+limb,part)}>
+      <SuitCloth profile={thighCloth} color={uniform}/>
+      <Plate at={[side*.083,-.220,.028]} size={[.059,.155,.091]} radius={.020} color="#abaaa1" finish="fabric" turn={[.11,.10,side*.095]}/>
+      <Cable points={[[side*.099,-.064,.053],[side*.111,-.139,.051],[side*.101,-.247,.063],[side*.073,-.323,.058]]} radius={.005} color="#a89e8a"/>
+      <Bellows at={[0,-.382,.004]} radius={.090} width={.068} color="#aba494" segments={4}/>
+      <group position={[0,-.427,.007]} rotation={seated?[1.39,0,0]:undefined} ref={part=>rig(8+limb,part)}>
+        <SuitCloth profile={calfCloth} color={uniform}/>
+        <Plate at={[0,-.149,.087]} size={[.107,.182,.041]} radius={.026} color="#b9b9af" finish="fabric" turn={[-.05,0,0]}/>
+        {commander&&<Plate at={[side*.070,-.233,.039]} size={[.025,.146,.090]} color={color} finish="fabric" radius={.010}/>}
+        <Bellows at={[0,-.322,0]} radius={.085} width={.066} color="#96978d" segments={4}/>
+        <MoonBoot external={external}/>
       </group>
     </group>)}
   </>

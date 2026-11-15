@@ -50,3 +50,12 @@
   from { opacity: 0; transform: translateY(10px); }
 }
 @media (prefers-reduced-motion: reduce) { .apollo-caption-enter { animation: none; } }
+.apollo-caption { padding: clamp(32px,7vh,75px) clamp(18px,6vw,93px) clamp(18px,4vh,52px); pointer-events:none; }
+.apollo-caption h1 { font-size:clamp(34px,5.8vw,79px); }
+.apollo-caption button,.apollo-caption a { pointer-events:auto; }
+.apollo-screen .apollo-crew-check { position:absolute; z-index:3; left:43%; top:39%; transform:translate(-50%,-50%); white-space:nowrap; border-color:#d7e7c8; color:#e2f2e4; background:#273f36f0; }
+.apollo-radio { position:absolute; bottom:76px; left:18px; border-left:2px solid #a9c5a2; background:#12201eea; padding:7px 10px; border-radius:5px; font-size:12px; pointer-events:none; }
+.apollo-radio strong { color:#d9ebcb; }
+.apollo-radio p { margin:1px 0 0; }
+@media (pointer:coarse), (max-width:760px) { .apollo-radio { bottom:126px; left:12px; max-width:54%; } }
+@media(pointer:coarse) { .apollo-flight-actions .apollo-mouse-lock { display:none; } }

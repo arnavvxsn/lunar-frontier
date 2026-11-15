@@ -1,3 +1,4 @@
+import { useMouseLock } from './useMouseLock'
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode, Ref } from 'react'
 import {
@@ -86,7 +87,6 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
 
   const [helmet, setHelmet] = useState(true)
   const [room, setRoom] = useState<Room | null>(null)
-  const [locked,setLocked] = useState(false)
   const [avionics, setAvionics] = useState(false)
   const [stationAccess, setStationAccess] = useState<Station | null>(null)
   const [airlockTransition, setAirlockTransition] = useState<{ room: Room; exiting: boolean; covered: boolean } | null>(null)
@@ -225,18 +225,11 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
     return () => window.clearInterval(timer)
   }, [helmet, blocked])
 
-  useEffect(() => {
-    function change() { setLocked(document.pointerLockElement === stageRef.current) }
-    function motion(event: MouseEvent) { if (document.pointerLockElement === stageRef.current && !blocked) { pilot.current.look[0] += event.movementX; pilot.current.look[1] += event.movementY } }
-    document.addEventListener('pointerlockchange',change)
-    document.addEventListener('mousemove',motion)
-    if ((blocked || !helmet) && document.pointerLockElement === stageRef.current) document.exitPointerLock()
-    return () => { document.removeEventListener('pointerlockchange',change); document.removeEventListener('mousemove',motion) }
-  },[blocked,helmet])
-
-  function capturePointer() {
-    try { void stageRef.current?.requestPointerLock()?.catch(() => {}) } catch { /* Mouse dragging remains available. */ }
-  }
+  const moveLocked=useCallback((x:number,y:number)=>{
+    pilot.current.look[0]+=x
+    pilot.current.look[1]+=y
+  },[])
+  const {locked,supported:mouseLockSupported,toggle:toggleMouse}=useMouseLock(stageRef,useScene&&helmet&&!blocked,moveLocked)
 
   useEffect(() => {
     if (!airlockTransition) return
@@ -291,6 +284,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         document.querySelector<HTMLElement>('.outpost-viewer')?.focus({ preventScroll: true })
       }
       if (!helmet) return
+      if (event.code === 'KeyL' && !event.repeat) { event.preventDefault(); toggleMouse(); return }
       if (event.code === 'KeyE' && !event.repeat && room && nearCabinExit(room, fix.z)) { exit(); return }
       if (event.code === 'KeyE' && !event.repeat) { if (riding !== null) leaveRover(); else if (fix.nearest) interact(fix.nearest) }
       if (!keys.includes(event.code) || event.code === 'Space' && target instanceof HTMLButtonElement) return
@@ -307,7 +301,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
     }
-  }, [blocked, helmet, toggleHelmet, fix.nearest, fix.z, interact, riding, leaveRover, room, exit])
+  }, [blocked, helmet, toggleHelmet, fix.nearest, fix.z, interact, riding, leaveRover, room, exit, toggleMouse])
 
   useEffect(() => {
     if (blocked || !helmet) {
@@ -405,7 +399,7 @@ export default function OutpostViewer({ mission, light, outcome, flight, onBrief
         onRetry={() => { if (riding !== null) { leaveRover(); return }; playSound('scan'); setRoom(null); pilot.current.reset = true }}
         onAudio={onAudio} />}
       {riding !== null && !film && <RoverHud state={roverStatus} driving={riding===0} driverOccupied={driverOccupied} passengers={crewPassengers} ownSeat={riding} onExit={leaveRover} onTablet={()=>onStation('rover',true)} />}
-      {useScene && helmet && !blocked && <div className="pointer-lock"><button type="button" onClick={locked ? () => document.exitPointerLock() : capturePointer}>{locked ? 'Unlock mouse (Esc)' : 'Lock mouse'}</button></div>}
+      {useScene && helmet && !blocked && mouseLockSupported && <div className="pointer-lock"><button type="button" onClick={toggleMouse} aria-pressed={locked}>{locked ? 'Unlock mouse (L / Esc)' : 'Lock mouse (L)'}</button></div>}
       {useScene && !helmet && !film && <div className="outpost-camera" aria-label="Camera controls">
         <button type="button" aria-label="Zoom in" onClick={() => setZoom(previous => ({ distance: .8, revision: previous.revision + 1 }))}><Plus size={18} aria-hidden="true" /></button>
         <button type="button" aria-label="Zoom out" onClick={() => setZoom(previous => ({ distance: 1.25, revision: previous.revision + 1 }))}><Minus size={18} aria-hidden="true" /></button>

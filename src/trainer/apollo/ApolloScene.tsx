@@ -2,16 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { MutableRefObject } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Stars } from '@react-three/drei'
-import { Color, MathUtils, Object3D, PlaneGeometry, Vector3 } from 'three'
+import { Color, MathUtils, Object3D, PerspectiveCamera, PlaneGeometry, Vector3 } from 'three'
 import type { Group, InstancedMesh } from 'three'
 import { Astronaut, Block, Decal, Plate, Tube } from '../outpost/models'
-import { Cable, Display, Fittings } from '../outpost/hardware'
+import { Cable, Fittings } from '../outpost/hardware'
 import { poseCrew, startWalk, walkTo } from '../outpost/crewMotion'
 import { random, regolithMaps } from '../outpost/materials'
+import { AntaresVehicle } from '../campaign/antares/AntaresVehicle'
+import { AttitudeDirector, ConsoleFrame, DskyConsole, HandController, LandingTapes, PanelMark } from '../campaign/antares/FlightInstruments'
+import { antaresDimensions } from '../campaign/antares/layout'
 import { apolloGround, landingZone, stepFlight, westCrater } from './flight'
 import type { Descent, Inputs } from './flight'
 
-export type ApolloStage = 'separation' | 'approach' | 'alarm' | 'manual' | 'touchdown' | 'surface' | 'loss'
+export type ApolloStage = 'separation' | 'check' | 'approach' | 'alarm' | 'manual' | 'touchdown' | 'surface' | 'loss'
 
 function LandingSite() {
   const rocks = useRef<InstancedMesh>(null)
@@ -19,7 +22,7 @@ function LandingSite() {
   const maps = useMemo(() => regolithMaps(), [])
   useEffect(() => () => { maps.diffuse.dispose(); maps.relief.dispose() }, [maps])
   const surface = useMemo(() => {
-    const mesh = new PlaneGeometry(250, 196, 125, 98).rotateX(-Math.PI / 2).translate(0, 0, -37)
+    const mesh = new PlaneGeometry(344, 322, 152, 158).rotateX(-Math.PI / 2).translate(0, 0, -99)
     const points = mesh.attributes.position
     const color = new Float32Array(points.count * 3)
     const fill = new Color()
@@ -63,57 +66,69 @@ function LandingSite() {
   </>
 }
 
-function Eagle({ landed }: { landed: boolean }) {
-  const gold = '#bc874a', foil = '#785334', alloy = '#abb0a8'
-  return <group>
-    <Tube at={[0, .74, 0]} radius={.61} end={.83} length={.52} color="#454847" finish="alloy" />
-    <Plate at={[0, 1.19, 0]} size={[2.72, .88, 2.52]} color={gold} radius={.19} finish="foil" />
-    {[0, Math.PI / 2, Math.PI, Math.PI * 1.5].map((angle, index) => <group key={angle} rotation={[0, angle, 0]}>
-      <Fittings pieces={[-.651,.651].flatMap(x=>[.91,1.13,1.35].map(y=>({
-        at:[x,y,1.365],size:[.065,.041,.032],color:'#b29360',
-      })))}/>
-      <Plate at={[0,1.482,1.26]} size={[1.653,.071,.14]} color="#baa788" finish="foil"/>
-      <Plate at={[0, 1.12, 1.263]} size={[1.61, .63, .18]} color={index % 2 ? gold : foil} finish="foil" />
-      <Tube at={[0, .64, 1.824]} radius={.064} length={1.91} turn={[-1.12, 0, 0]} color={alloy} finish="alloy" />
-      <Tube at={[0, .72, 1.65]} radius={.099} length={.72} turn={[-1.12, 0, 0]} color="#535e5a" finish="alloy" />
-      <Tube at={[0, .14, 2.627]} radius={.39} end={.47} length={.13} color={gold} finish="foil" />
-      {[-1, 1].map(side => <Cable key={side} points={[[side * .65, 1.22, 1.06], [side * .37, .82, 1.59], [.1 * side, .23, 2.58]]} radius={.036} color={alloy} />)}
+function EagleCockpit({ stage, onCrewCheck, onAlarmRead, crewReady, reduced, flight, controls }: {
+  stage:ApolloStage; onCrewCheck:()=>void; crewReady:boolean; reduced:boolean
+  onAlarmRead?:()=>void
+  flight:MutableRefObject<Descent>; controls:MutableRefObject<Inputs>
+}) {
+  const alarm=stage==='alarm'
+  const manual=stage==='manual'
+  const joints=useRef<(Group|null)[]>([])
+  const pose=useRef(startWalk(0,0,0))
+  useFrame(({clock})=>poseCrew(joints.current,pose.current,clock.elapsedTime,1,reduced,crewReady))
+  const horizontal=()=>Math.hypot(flight.current.vx,flight.current.vz)*3.281
+  const altitude=()=>{
+    const run=flight.current
+    return Math.max(0,Math.round((run.height-apolloGround(run.x,run.z))*3.281))
+  }
+  const rate=()=>Math.round(flight.current.vertical*3.281*10)/10
+  const attitude=()=>({pitch:flight.current.vz*.045,roll:flight.current.vx*.055})
+  const signed=(v:number)=>`${v<0?'-':'+'}${String(Math.abs(Math.round(v))).padStart(5,'0')}`
+  return <>
+    <pointLight position={[-.61,2.23,.22]} color="#fff0ca" intensity={2.05} distance={3.04}/>
+    <pointLight position={[.65,1.84,.36]} color={alarm?'#edac84':'#d2dff0'} intensity={2.1} distance={2.81}/>
+    <ConsoleFrame at={[-.623,1.190,-.883]} size={[.657,.550,.08]} edges={[.312,.252]}/>
+    <ConsoleFrame at={[ .634,1.188,-.882]} size={[.670,.551,.08]} edges={[.317,.252]}/>
+    <Plate at={[0,1.075,-.836]} size={[.463,.433,.119]} color="#4a524f" finish="alloy" radius={.021}/>
+    <PanelMark at={[-.65,1.512,-.820]} size={[.492,.028]} text="PANEL 1  ·  COMMANDER"/>
+    <PanelMark at={[.65,1.512,-.820]} size={[.492,.028]} text="PANEL 2  ·  LUNAR MODULE PILOT"/>
+    <AttitudeDirector at={[-.705,1.294,-.829]} read={attitude} reduced={reduced}/>
+    <AttitudeDirector at={[.665,1.254,-.838]} read={attitude} reduced={reduced}/>
+    <LandingTapes at={[-.413,1.293,-.819]} read={()=>({altitude:altitude(),rate:rate()})}/>
+    <DskyConsole at={[.031,1.147,-.746]} read={()=>({
+      program:manual?'66':alarm?'63':'00',verb:manual?'06':alarm?'05':'00',noun:manual?'60':alarm?'09':'00',
+      rows:alarm?['+01202','','']:manual?[signed(horizontal()),signed(rate()),signed(altitude())]:['','',''],
+      warning:alarm?'program':undefined,
+    })} reduced={reduced} onInspect={alarm?onAlarmRead:undefined}/>
+    <group onClick={alarm&&onAlarmRead ? event=>{event.stopPropagation();onAlarmRead()} : undefined}>
+      <Plate at={[.788,1.487,-.788]} size={[.294,.075,.066]} color="#555951" finish="alloy" radius={.012}/>
+      <Block at={[.788,1.488,-.751]} size={[.264,.055,.009]} color={alarm?'#945936':'#373d34'} glow={alarm?'#c87336':undefined}/>
+      <PanelMark at={[.788,1.487,-.744]} size={[.224,.039]} text="PROGRAM ALARM" ink={alarm?'#ffe1a2':'#aaa995'}/>
+    </group>
+    <Fittings shape="hex" pieces={[-.833,-.753,-.666,-.573,-.484].map(x=>({at:[x,1.045,-.82],size:[.030,.023,.03],turn:[Math.PI/2,0,0],color:'#a4a08d'}))}/>
+    <Fittings pieces={Array.from({length:16},(_,i)=>({at:[.381+(i%8)*.071,1.069-Math.floor(i/8)*.067,-.831],
+      size:[.031,.035,.026],color:i%5?'#a3a697':'#ccc8a5'}))}/>
+    <PanelMark at={[-.656,.997,-.818]} size={[.452,.027]} text="ENGINE THRUST CONTROL"/>
+    <PanelMark at={[.681,.939,-.824]} size={[.464,.025]} text="LANDING RADAR  ·  HEATERS"/>
+    <HandController at={[-.708,1.015,-.343]} read={()=>({
+      pitch:.28*(Number(controls.current.back)-Number(controls.current.forward)),
+      roll:.34*(Number(controls.current.left)-Number(controls.current.right)),
+    })}/>
+    <HandController at={[.663,1.015,-.346]}/>
+    <PanelMark at={[-.708,.974,-.271]} size={[.139,.026]} text="ATT CONTROL" back/>
+    {[-1,1].map(side=><group key={side} position={[side*.968,1.544,-.34]} rotation={[0,-side*1.15,0]}>
+      <ConsoleFrame at={[0,0,0]} size={[.44,.313,.052]} edges={[.20,.138]}/>
+      <PanelMark at={[0,.112,.029]} size={[.383,.045]} text={side===1?'CB PANEL 16  ·  ECS / COMMS':'CB PANEL 11  ·  POWER / RADAR'}/>
+      <Fittings shape="hex" pieces={Array.from({length:21},(_,i)=>({at:[(i%7-3)*.053,.052-Math.floor(i/7)*.060,.033],
+        size:[.032,.016,.032],turn:[Math.PI/2,0,0],color:'#a8a99b'}))}/>
+      <Fittings pieces={Array.from({length:21},(_,i)=>({at:[(i%7-3)*.053,.052-Math.floor(i/7)*.060,.045],
+        size:[.022,.023,.029],color:i%4?'#353b35':'#b6ab95'}))}/>
+      <Cable points={[[.078,-.125,.027],[.118,-.205,.013],[.089,-.273,-.026],[.036,-.37,-.062]]} color="#746f5d" radius={.013}/>
     </group>)}
-    <Plate at={[0, 2.21, -.16]} size={[2.13, 1.7, 1.77]} color="#a2a8a5" radius={.24} finish="alloy" />
-    <Plate at={[0, 2.292, .64]} size={[1.95, 1.37, .45]} color="#282d2d" radius={.17} />
-    <Plate at={[0, 2.83, .33]} size={[1.69, .38, 1.26]} color="#90928a" radius={.145} turn={[.22, 0, 0]} finish="alloy" />
-    {[-1, 1].map(side => <group key={side}>
-      <Plate at={[side * .48, 2.54, .891]} size={[.63, .43, .1]} color="#717871" turn={[-.12, side * .16, side * .26]} />
-      <Plate at={[side * .48, 2.54, .951]} size={[.48, .301, .038]} color="#223937" turn={[-.12, side * .16, side * .26]} />
-      <Plate at={[side * 1.24, 2.02, -.26]} size={[.44, .46, .54]} color="#747b74" radius={.047} />
-      {[-.453, -.069].map(z => <Tube key={z} at={[side * 1.48, 2.05, z]} radius={.089} end={.051} length={.15} turn={[0, 0, Math.PI / 2]} color="#252d2d" />)}
-    </group>)}
-    <Plate at={[0, 1.862, .894]} size={[.586, .65, .097]} color="#81867a" />
-    <Decal at={[0, 1.84, .954]} size={[.42, .15]} title="EAGLE" subtitle="APOLLO 11 · LM–5" branded={false} />
-    <Fittings color="#b3ae9a" pieces={Array.from({ length: 8 }, (_, i) => ({ at: [0, .204 + i * .168, 2.36 - i * .177], size: [.51, .047, .043] }))} />
-    {[-.245, .245].map(x => <Tube key={x} at={[x, .81, 1.734]} radius={.032} length={1.81} turn={[-.72, 0, 0]} color="#aead9b" />)}
-    <Tube at={[-.45, 3.32, .26]} radius={.027} length={.85} color={alloy} />
-    <Tube at={[.41, 3.21, -.255]} radius={.3} end={.143} length={.105} turn={[.28, 0, -.34]} color="#8e988e" finish="alloy" />
-    {landed && <Block at={[0, 2.156, .957]} size={[.13, .04, .023]} color="#a5d4a3" glow="#84c581" />}
-  </group>
-}
-
-function EagleCockpit({ alarm }: { alarm: boolean }) {
-  return <group position={[0, 0, -.91]}>
-    <Plate at={[0, -.424, .12]} size={[1.63, .29, .21]} color="#4c514b" radius={.024} />
-    <Plate at={[0, .402, .13]} size={[1.51, .07, .11]} color="#8e8b77" />
-    {[-1, 1].map(side => <group key={side}>
-      <Plate at={[side * .604, .025, .085]} size={[.066, .806, .127]} color="#6c756b" turn={[0, 0, side * .266]} />
-      <Fittings pieces={Array.from({length:8},(_,i)=>({at:[side*(.521 + (i%4)*.067),-.312-Math.floor(i/4)*.065,.228],size:[.037,.037,.022],color:i%3?'#9c9c82':'#b18957'}))}/>
-      <Plate at={[side * .698, -.21, .103]} size={[.26, .21, .2]} color="#5e645c" />
-      <Block at={[side * .68, -.167, .225]} size={[.054, .026, .023]} color={alarm ? '#ea8854' : '#a6bd82'} glow={alarm ? '#dd5a2c' : '#9dbb75'} />
-      {[-.05, 0, .05].map(x => <Block key={x} at={[side * .7 + x, -.241, .209]} size={[.027, .04, .023]} color="#bcb39b" />)}
-    </group>)}
-    <Plate at={[0, -.292, .239]} size={[.29, .194, .057]} color="#2d3f3a" radius={.021} />
-    <Fittings pieces={Array.from({ length: 15 }, (_, i) => ({ at: [(i % 5 - 2) * .046, -.28 - Math.floor(i / 5) * .045, .275], size: [.028, .025, .017], color: i < 5 ? '#abc899' : '#8f9581' }))} />
-    <Display at={[-.27, -.337, .244]} size={[.285, .144]} label="EAGLE / LM-5" value={alarm ? '1202' : 'P66'} tint={alarm ? '#ff9c5b' : '#b7c988'} />
-    <Display at={[.27, -.337, .244]} size={[.285, .144]} label="LANDING RADAR" value="GUIDANCE OK" tint="#b7c988" />
-  </group>
+    <group position={[.57,.007,-.12]} rotation={[0,-.92,0]} scale={.9} onClick={stage==='check'&&!crewReady?onCrewCheck:undefined}>
+      <Astronaut index={1} fictionalMarks={false} surname="Aldrin" equipment="flight" rig={(i,part)=>{joints.current[i]=part}}/>
+    </group>
+  </>
 }
 
 function Columbia() {
@@ -149,7 +164,7 @@ function SurfaceCrew({ y, x, z, reduced }: { y: number; x: number; z: number; re
   })
   return <group position={[x,y,z]} rotation={[0,-.15,0]} scale={.96}>
     {surfaceStarts.map(([px,pz,yaw],index)=><group key={yaw} ref={node=>{people.current[index]=node}} position={[px,0,pz]} rotation={[0,yaw,0]}>
-      <Astronaut index={index} rig={(joint,node)=>{rigger.current[index][joint]=node}} fictionalMarks={false}/>
+      <Astronaut index={index} surname={index===0?'Armstrong':'Aldrin'} rig={(joint,node)=>{rigger.current[index][joint]=node}} fictionalMarks={false}/>
     </group>)}
     <Tube at={[.97,.105,.62]} radius={.17} length={.21} color="#777b6f" finish="alloy"/>
     <Tube at={[.97,.431,.62]} radius={.025} length={.72} color="#a8a38e"/>
@@ -158,11 +173,11 @@ function SurfaceCrew({ y, x, z, reduced }: { y: number; x: number; z: number; re
   </group>
 }
 
-function FlightView({ stage, flight, controls, paused, reduced, onSnapshot }: {
-  stage: ApolloStage; flight: MutableRefObject<Descent>; controls: MutableRefObject<Inputs>; paused: boolean; reduced: boolean; onSnapshot: (flight: Descent) => void
+function FlightView({ stage, flight, controls, view, paused, reduced, onSnapshot, onCrewCheck, onAlarmRead, crewReady }: {
+  stage: ApolloStage; flight: MutableRefObject<Descent>; controls: MutableRefObject<Inputs>; view: MutableRefObject<{yaw:number;pitch:number}>; paused: boolean; reduced: boolean; onSnapshot: (flight: Descent) => void
+  onCrewCheck:()=>void; onAlarmRead?:()=>void; crewReady:boolean
 }) {
   const eagle = useRef<Group>(null)
-  const cockpit = useRef<Group>(null)
   const command = useRef<Group>(null)
   const elapsed = useRef(0)
   const sent = useRef(0)
@@ -177,15 +192,17 @@ function FlightView({ stage, flight, controls, paused, reduced, onSnapshot }: {
       sent.current += dt
       if (sent.current > .11 || run.result) { sent.current = 0; onSnapshot({ ...run }) }
     }
-    const interior = stage === 'manual' || stage === 'alarm'
+    const interior = stage === 'manual' || stage === 'alarm' || stage==='check'
     const clock = reduced ? 2 : elapsed.current
     if (eagle.current) {
-      eagle.current.visible = !interior
-      if (stage === 'separation') {
+      if (interior) {
+        eagle.current.position.set(run.x,run.height,run.z)
+        eagle.current.rotation.set(0,Math.PI,0)
+      }else if (stage === 'separation') {
         const split = MathUtils.smootherstep(clock, 0, 5.3)
-        eagle.current.position.set(-1.7 - split * 3.2, 31 - split * 1.25, -13 - split * 2.4)
+        eagle.current.position.set(-3.5 - split * 3.2, 30 - split * 1.25, -13 - split * 2.4)
         eagle.current.rotation.set(-split*.12, -.61+split*.36, .13+split*.2)
-        command.current?.position.set(1.1 + split, 32 + split*.58, -13)
+        command.current?.position.set(2.2 + split*2.5, 33 + split*.58, -13)
       } else if (stage === 'approach') {
         const descent = MathUtils.smootherstep(clock,0,6)
         eagle.current.position.set(-3 + descent*.74,19 - 6*descent,-9 - clock*.61)
@@ -196,32 +213,36 @@ function FlightView({ stage, flight, controls, paused, reduced, onSnapshot }: {
       }
     }
     if (interior) {
-      camera.position.set(run.x, run.height + 2.4, run.z + .24)
-      camera.rotation.set((stage === 'alarm' ? -.39 : -.435) + MathUtils.clamp(run.vertical * .025, -.14, .05), MathUtils.clamp(-run.vx * .018, -.09, .09), reduced ? 0 : MathUtils.clamp(run.vx * -.018, -.09, .09), 'YXZ')
+      const pilotX = stage==='alarm' ? .018 : stage==='manual' ? -.785 : -.48
+      const eyeHeight = stage==='manual' ? 1.845 : 1.72
+      camera.position.set(run.x+pilotX, run.height+antaresDimensions.floor+eyeHeight, run.z+(stage==='check'?.87:stage==='alarm'?.65:.18))
+      camera.rotation.set((stage==='check'?-.07:stage==='alarm'?-.14:-.183) + MathUtils.clamp(run.vertical*.018,-.08,.034)+(stage==='manual'?view.current.pitch:0),
+        stage==='check'?-1.02:MathUtils.clamp(-run.vx*.018,-.09,.09)+(stage==='manual'?view.current.yaw:0),reduced?0:MathUtils.clamp(run.vx*-.018,-.09,.09),'YXZ')
     } else {
       const progress = MathUtils.smootherstep(clock,0,6.2)
       const angle = (stage === 'surface' ? 1.1 : .61) + progress*(stage === 'separation' ? .66 : 1.1)
       if (stage === 'separation') target.set(-2*progress,31,-13.4)
       else if (stage === 'approach' && eagle.current) target.copy(eagle.current.position).add(offset.set(0,1.6,0))
-      else target.set(run.x+(stage === 'surface' ? 2.68 : 0), apolloGround(run.x, run.z) + 1.24, run.z+.37)
-      const range = stage === 'surface' ? 7-progress : 14 - progress * (stage === 'separation' ? 3 : 5)
+      else target.set(run.x+(stage === 'surface' ? 2.68 : 0), apolloGround(run.x, run.z) + 2.14, run.z+.37)
+      const range = stage === 'surface' ? 11-progress : 19 - progress * (stage === 'separation' ? 3 : 5)
       eye.copy(target).add(offset.set(Math.sin(angle) * range, stage === 'separation' ? 1.7+progress*2.4 : stage === 'approach' ? 5.8-2*progress : 2.1+progress, Math.cos(angle) * range))
       camera.position.copy(eye)
       camera.lookAt(target)
     }
-    if (cockpit.current) {
-      cockpit.current.visible = interior
-      cockpit.current.position.copy(camera.position)
-      cockpit.current.quaternion.copy(camera.quaternion)
+    if(camera instanceof PerspectiveCamera){
+      const fov=stage==='check'?68:stage==='manual'?63:57
+      if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
     }
     elapsed.current += dt
-    if (stage === 'manual' ? !paused : !reduced && elapsed.current < 7.1) invalidate()
+    if (stage === 'manual' ? !paused : elapsed.current < (reduced ? .8 : 7.1)) invalidate()
   })
+  const interior=stage==='manual'||stage==='alarm'||stage==='check'
   return <>
-    <group ref={eagle}><Eagle landed={stage === 'touchdown' || stage === 'surface'} /></group>
+    <group ref={eagle}><AntaresVehicle name="EAGLE" interior={interior} cabinProps={<group rotation-y={Math.PI}>
+      <EagleCockpit stage={stage} onCrewCheck={onCrewCheck} onAlarmRead={onAlarmRead} crewReady={crewReady} reduced={reduced} flight={flight} controls={controls}/>
+    </group>}/></group>
     {stage === 'separation' && <group ref={command}><Columbia/></group>}
     {stage === 'surface' && <SurfaceCrew x={flight.current.x + 3.55} y={apolloGround(flight.current.x + 3.55,flight.current.z + .95)} z={flight.current.z + .95} reduced={reduced}/>}
-    <group ref={cockpit}><EagleCockpit alarm={stage === 'alarm'} /></group>
   </>
 }
 
