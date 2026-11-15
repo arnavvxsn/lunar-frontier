@@ -22,6 +22,7 @@ Run `npm run build` for a static production build or `npm run preview` to play t
 NASA’s flight records, press kits, lunar surface journals, and original photographs inform the reconstruction. Descent controls, surface distances, and EVA schedules are compressed for play. The game uses React, TypeScript, Three.js, and Vite.
 
 - [Campaign research and landing reference table](docs/apollo-program.md)
+- [Final playtest and historical notes](docs/apollo-final-playtest.md)
 - [Reconstruction and verification report](docs/apollo-authenticity-verification.md)
 - [Expedition equipment and terrain references](docs/apollo-expeditions.md)
 - [Apollo 11 reconstruction](docs/apollo-11-story.md)

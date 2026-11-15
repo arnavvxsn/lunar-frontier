@@ -308,42 +308,50 @@ export type SurfaceBoots = {
 }
 
 /** Sample the rubber sole at the heel, midfoot and toe across the width of the boot. */
-function measureSoles(model: Group) {
-  const mesh = model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
-  const joints = mesh.geometry.attributes.skinIndex
+function measureSoles(model: Group, mesh: SkinnedMesh) {
+  const { skinIndex, skinWeight } = mesh.geometry.attributes
   const vertex = new Vector3()
   const pitchSamples = [-.42,0,.42]
   return sides.map(side => {
     const ankle = model.getObjectByName(`${side}Foot`)!
-    const lowest: Array<Vector3 | undefined> = Array(12 * pitchSamples.length)
-    const sole: Vector3[] = []
+    type Sample = { point: Vector3; vertex: number; flex: boolean }
+    const lowest: Array<Sample | undefined> = Array(12 * pitchSamples.length)
+    const flexible: Array<Sample | undefined> = Array(lowest.length)
+    const sole: Sample[] = []
     let left = Infinity, right = -Infinity, heel = Infinity, toe = -Infinity
-    for (let i = 0; i < joints.count; i++) {
-      const bone = mesh.skeleton.bones[joints.getX(i)].name
+    for (let i = 0; i < skinIndex.count; i++) {
+      const bone = mesh.skeleton.bones[skinIndex.getX(i)].name
       if (bone !== `${side}Foot` && !bone.startsWith(`${side}Toe`)) continue
       mesh.getVertexPosition(i,vertex).applyMatrix4(mesh.matrixWorld)
       const under = vertex.clone()
-      sole.push(under)
+      sole.push({ point:under, vertex:i, flex:skinWeight.getX(i)<.80 })
       left = Math.min(left,under.x); right = Math.max(right,under.x)
       heel = Math.min(heel,under.z); toe = Math.max(toe,under.z)
     }
     for (const sample of sole) {
-      const across = Math.min(2,Math.floor((sample.x-left)/(right-left)*3))
-      const along = Math.min(3,Math.floor((sample.z-heel)/(toe-heel)*4))
+      const { x,y,z } = sample.point
+      const across = Math.min(2,Math.floor((x-left)/(right-left)*3))
+      const along = Math.min(3,Math.floor((z-heel)/(toe-heel)*4))
       const cell = across * 4 + along
       for (const [angle,pitch] of pitchSamples.entries()) {
         const index = cell * pitchSamples.length + angle
         const floor = lowest[index]
-        if (!floor || sample.y + pitch*sample.z < floor.y + pitch*floor.z) lowest[index] = sample
+        const lower = (entry?: Sample) => !entry || y+pitch*z < entry.point.y+pitch*entry.point.z
+        if (lower(floor)) lowest[index] = sample
+        if (sample.flex && lower(flexible[index])) flexible[index] = sample
       }
     }
-    return [...new Set(lowest)].flatMap(sample => sample ? [ankle.worldToLocal(sample)] : [])
+    return {
+      points:[...new Set(lowest)].flatMap(sample => sample ? [ankle.worldToLocal(sample.point)] : []),
+      flexible:[...new Set(flexible)].flatMap(sample => sample ? [sample.vertex] : []),
+    }
   })
 }
 
 export function createSurfaceBootFitter(model: Group) {
   model.updateMatrixWorld(true)
-  const soles = measureSoles(model)
+  const mesh = model.getObjectByProperty('isSkinnedMesh',true) as SkinnedMesh
+  const soles = measureSoles(model,mesh)
   const hips = model.getObjectByName('Hips')!
   const hipOriginal = new Vector3()
   const boots = sides.map((side,index) => ({
@@ -403,7 +411,7 @@ export function createSurfaceBootFitter(model: Group) {
       boot.ankle.getWorldScale(scale)
       matrix.compose(target,boot.orientation,scale)
       let clearance = Infinity
-      for (const sample of boot.sole) {
+      for (const sample of boot.sole.points) {
         world.copy(sample).applyMatrix4(matrix)
         clearance = Math.min(clearance,world.y-surface.ground(world.x,world.z))
       }
@@ -423,12 +431,23 @@ export function createSurfaceBootFitter(model: Group) {
       hips.position.copy(hips.parent!.worldToLocal(world))
       hips.updateWorldMatrix(false,true)
     }
+    mesh.updateMatrixWorld(true)
     for (const [index,boot] of boots.entries()) {
       const { x,y,z } = boot.target
       const side = index === 0 ? .12 : -.12
-      solveLimb(boot.thigh,boot.shin,boot.ankle,[x,y,z],
-        [forward.x + across.x*side, 0, forward.z + across.z*side])
+      const knee: Point = [forward.x + across.x*side, 0, forward.z + across.z*side]
+      solveLimb(boot.thigh,boot.shin,boot.ankle,[x,y,z],knee)
       rotateInWorld(boot.ankle,boot.orientation)
+      // The heel's outer seam blends ankle and shin weights, so check it after bending the leg.
+      let overlap = 0
+      for (const vertex of boot.sole.flexible) {
+        mesh.getVertexPosition(vertex,world).applyMatrix4(mesh.matrixWorld)
+        overlap = Math.max(overlap,surface.ground(world.x,world.z)-world.y)
+      }
+      if (overlap > .003) {
+        solveLimb(boot.thigh,boot.shin,boot.ankle,[x,y+Math.min(.028,overlap*1.55),z],knee)
+        rotateInWorld(boot.ankle,boot.orientation)
+      }
       if (boot.freshPlant && onPlant) {
         boot.ankle.getWorldPosition(world).addScaledVector(forward,.078)
         onPlant(world.x,surface.ground(world.x,world.z),world.z)

@@ -388,7 +388,7 @@ export default function StoryEva({
     function keyup(event: KeyboardEvent) {
       const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
       const move = keyMoves[key]
-      if (move) controls.current[move] = false
+      if (move && move !== 'hop') controls.current[move] = false
     }
     window.addEventListener('keydown', keydown)
     window.addEventListener('keyup', keyup)
